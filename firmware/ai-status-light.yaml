@@ -1,0 +1,173 @@
+substitutions: !include ai-status-light.config.json
+
+esphome:
+  name: ${device_name}
+  friendly_name: ${friendly_name}
+  on_boot:
+    priority: -100
+    then:
+      - text_sensor.template.publish:
+          id: current_status
+          state: "off"
+      - text_sensor.template.publish:
+          id: dashboard_page_title
+          state: "${page_title}"
+      - text_sensor.template.publish:
+          id: dashboard_display_name
+          state: "${dashboard_name}"
+
+esp8266:
+  board: d1_mini
+
+logger:
+
+wifi:
+  ap:
+    ssid: "${fallback_ap_name}"
+    password: "${fallback_ap_password}"
+
+captive_portal:
+
+ota:
+  - platform: esphome
+
+web_server:
+  port: 80
+  version: 3
+  css_include: dashboard/ai-status-light-dashboard.css
+  css_url: ""
+  js_include: dashboard/ai-status-light-dashboard.js
+  js_url: ""
+
+text_sensor:
+  - platform: template
+    name: "Current Status"
+    id: current_status
+    update_interval: never
+
+  - platform: template
+    name: "Dashboard Page Title"
+    id: dashboard_page_title
+    update_interval: never
+
+  - platform: template
+    name: "Dashboard Display Name"
+    id: dashboard_display_name
+    update_interval: never
+
+output:
+  # The D1 Mini's built-in blue LED is active-low.
+  - platform: gpio
+    id: onboard_led
+    pin:
+      number: D4
+      inverted: true
+
+  # External traffic-light outputs. These are ready for tomorrow's wiring.
+  - platform: gpio
+    id: red_output
+    pin: D5
+
+  - platform: gpio
+    id: yellow_output
+    pin: D6
+
+  - platform: gpio
+    id: green_output
+    pin: D7
+
+script:
+  - id: reset_status
+    mode: restart
+    then:
+      - script.stop: needs_you_pattern
+      - script.stop: working_pattern
+      - script.stop: done_pattern
+      - output.turn_off: onboard_led
+      - output.turn_off: red_output
+      - output.turn_off: yellow_output
+      - output.turn_off: green_output
+
+  # Built-in LED: two short flashes every two seconds.
+  - id: needs_you_pattern
+    mode: restart
+    then:
+      - text_sensor.template.publish:
+          id: current_status
+          state: "red"
+      - output.turn_on: red_output
+      - while:
+          condition:
+            lambda: return true;
+          then:
+            - output.turn_on: onboard_led
+            - delay: 150ms
+            - output.turn_off: onboard_led
+            - delay: 150ms
+            - output.turn_on: onboard_led
+            - delay: 150ms
+            - output.turn_off: onboard_led
+            - delay: 1550ms
+
+  # Built-in LED and yellow lamp: steady half-second blink.
+  - id: working_pattern
+    mode: restart
+    then:
+      - text_sensor.template.publish:
+          id: current_status
+          state: "yellow"
+      - while:
+          condition:
+            lambda: return true;
+          then:
+            - output.turn_on: onboard_led
+            - output.turn_on: yellow_output
+            - delay: 500ms
+            - output.turn_off: onboard_led
+            - output.turn_off: yellow_output
+            - delay: 500ms
+
+  # Built-in LED and green lamp: solid until Off or another state is selected.
+  - id: done_pattern
+    mode: restart
+    then:
+      - text_sensor.template.publish:
+          id: current_status
+          state: "green"
+      - output.turn_on: onboard_led
+      - output.turn_on: green_output
+
+button:
+  - platform: template
+    name: "Needs You - Red"
+    id: status_needs_you
+    on_press:
+      - script.execute: reset_status
+      - script.wait: reset_status
+      - script.execute: needs_you_pattern
+
+  - platform: template
+    name: "Working - Yellow"
+    id: status_working
+    on_press:
+      - script.execute: reset_status
+      - script.wait: reset_status
+      - script.execute: working_pattern
+
+  - platform: template
+    name: "Done - Green"
+    id: status_done
+    on_press:
+      - script.execute: reset_status
+      - script.wait: reset_status
+      - script.execute: done_pattern
+
+  - platform: template
+    name: "Off"
+    id: status_off
+    on_press:
+      - script.execute: reset_status
+      - script.wait: reset_status
+      - text_sensor.template.publish:
+          id: current_status
+          state: "off"

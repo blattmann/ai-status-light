@@ -1,0 +1,10 @@
+{
+  "device_name": "ai-light",
+  "friendly_name": "AI Status Light",
+  "fallback_ap_name": "AI Light Setup",
+  "fallback_ap_password": "setup-light",
+  "hostname": "ai-light.local",
+  "fallback_ip": "192.168.0.105",
+  "page_title": "AI Status Light",
+  "dashboard_name": "AI Status Light"
+}
