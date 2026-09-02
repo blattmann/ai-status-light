@@ -3,14 +3,14 @@
     "UserPromptSubmit": [
       {
         "type": "command",
-        "windows": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"%USERPROFILE%\\.ai-status-light\\set-light.ps1\" yellow > NUL 2>&1",
+        "windows": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"$env:USERPROFILE\\.ai-status-light\\set-light.ps1\" yellow",
         "timeout": 5
       }
     ],
     "Stop": [
       {
         "type": "command",
-        "windows": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"%USERPROFILE%\\.ai-status-light\\set-light.ps1\" green > NUL 2>&1",
+        "windows": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"$env:USERPROFILE\\.ai-status-light\\set-light.ps1\" green",
         "timeout": 5
       }
     ]

@@ -55,7 +55,7 @@ event.
 | Operating system | Firmware setup | Hook installer | Status |
 | --- | --- | --- | --- |
 | macOS | ESPHome Device Builder and USB/Web Serial | `scripts/mac/install.sh` | Supported and tested |
-| Windows | ESPHome Device Builder and USB/Web Serial | `scripts/windows/install.ps1` | Supported by the included installer; admin rights are not required for the hook client |
+| Windows | ESPHome Device Builder and USB/Web Serial | `scripts/windows/install.ps1` | Supported and tested; admin rights are not required for the hook client |
 | Linux | ESPHome Device Builder and USB/Web Serial | `scripts/linux/install.sh` | Supported by the included installer; serial access may require membership in `dialout` |
 
 ### Editors and agents
@@ -138,10 +138,8 @@ ai-status-light/
     └── windows/
 ```
 
-The YAML filename contains `mac` for historical reasons, but the same firmware
-configuration works on macOS, Windows, and Linux. The operating system only
-changes how the firmware is compiled and how the local Copilot hook is
-installed.
+The firmware configuration works on macOS, Windows, and Linux. The operating
+system only changes how the local Copilot hook client is installed.
 
 ## Configuration reference
 
@@ -149,13 +147,13 @@ Edit `ai-status-light.config.json` before compiling the firmware:
 
 ```json
 {
-  "device_name": "ai-light-mac",
-  "friendly_name": "AI Status Light Mac",
-  "fallback_ap_name": "AI Light Mac Setup",
+  "device_name": "ai-status-light",
+  "friendly_name": "AI Status Light",
+  "fallback_ap_name": "AI Status Light Setup",
   "fallback_ap_password": "setup-light",
-  "hostname": "ai-light-mac.local",
-  "fallback_ip": "192.168.0.105",
-  "page_title": "AI Status Light — Mac",
+  "hostname": "ai-status-light.local",
+  "fallback_ip": "",
+  "page_title": "AI Status Light",
   "dashboard_name": "AI Status Light"
 }
 ```
@@ -346,9 +344,9 @@ this.
 
 ### 5. Install the VS Code Copilot hook
 
-The installer places a small status client in `~/.ai-status-light` and the hook
-configuration in `~/.copilot/hooks`. The client reads the same
-`~/esphome/ai-status-light.config.json` used by the firmware source. It tries
+The installer places a small status client in `.ai-status-light` and the hook
+configuration in `.copilot/hooks` inside your user folder. The client reads the
+same `ai-status-light.config.json` used by the firmware source. It tries
 `hostname` first and automatically retries `fallback_ip`.
 
 #### macOS
@@ -365,14 +363,30 @@ project folder into Terminal, press Enter, and then run the two commands above.
 
 #### Windows
 
-Open PowerShell in the extracted project directory and run:
+1. Open the extracted project folder in File Explorer.
+2. Open `scripts`, then `windows`.
+3. Right-click an empty area in that folder and choose **Open in Terminal**.
+4. Paste this command and press Enter:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\windows\install.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
 This command does not install a service and does not require administrator
 rights. `-ExecutionPolicy Bypass` applies only to that PowerShell process.
+
+When it succeeds, the installer displays these two important locations:
+
+- Configuration: `%USERPROFILE%\esphome\ai-status-light.config.json`
+- VS Code hook: `%USERPROFILE%\.copilot\hooks\traffic-light.json`
+
+Open the configuration file in Notepad and confirm that `hostname` matches the
+D1 Mini assigned to this Windows computer. Add its numeric address to
+`fallback_ip` if `.local` addresses are unreliable on the network.
+
+The Windows computer talks to the D1 Mini with ordinary HTTP requests over
+Wi-Fi. The board does not remain connected to the computer by USB, and the hook
+does not need a COM port or administrator rights.
 
 #### Linux
 
@@ -442,13 +456,13 @@ scripts/linux/set-light.sh green
 scripts/linux/set-light.sh off
 ```
 
-Windows PowerShell:
+Windows PowerShell, using the installed client:
 
 ```powershell
-scripts\windows\set-light.ps1 red
-scripts\windows\set-light.ps1 yellow
-scripts\windows\set-light.ps1 green
-scripts\windows\set-light.ps1 off
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\.ai-status-light\set-light.ps1" red
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\.ai-status-light\set-light.ps1" yellow
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\.ai-status-light\set-light.ps1" green
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\.ai-status-light\set-light.ps1" off
 ```
 
 To temporarily override the configured host on macOS or Linux:
@@ -519,12 +533,51 @@ ESPHome folder or rename them with a final `.txt` extension.
 
 ### The dashboard works but VS Code does not change the light
 
-1. Run the platform's `set-light` command manually.
-2. Check `hostname` and `fallback_ip` in
-   `~/esphome/ai-status-light.config.json`.
-3. Reload the VS Code window.
-4. Open **GitHub Copilot Chat** in the VS Code Output panel.
-5. Run **Developer: Show Agent Debug Logs** if that command is available.
+1. Use the dashboard to verify that the D1 Mini itself responds.
+2. Run the platform's installed `set-light` command manually. If this works,
+   the computer can reach the light and the remaining problem is the hook.
+3. Check `hostname` and `fallback_ip` in
+   `~/esphome/ai-status-light.config.json`. On Windows, this is
+   `%USERPROFILE%\esphome\ai-status-light.config.json`.
+4. In VS Code, run **Chat: Configure Hooks** from the Command Palette. The list
+   should show **User Prompt Submit (1)** and **Stop (1)**.
+5. Run **Developer: Reload Window**.
+6. Open **View > Output**, then select **GitHub Copilot Chat Hooks** from the
+   output-channel menu.
+7. Submit a short Copilot Agent prompt. The output should show the
+   `UserPromptSubmit` hook executing, followed later by the `Stop` hook.
+
+### Windows hook reports an `Out-File` or `NUL` error
+
+The hook contains Command Prompt redirection that PowerShell interprets
+differently. Open
+`%USERPROFILE%\.copilot\hooks\traffic-light.json` and ensure its two Windows
+commands use PowerShell environment-variable syntax and contain no
+`> NUL 2>&1` suffix:
+
+```json
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "type": "command",
+        "windows": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"$env:USERPROFILE\\.ai-status-light\\set-light.ps1\" yellow",
+        "timeout": 5
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "windows": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"$env:USERPROFILE\\.ai-status-light\\set-light.ps1\" green",
+        "timeout": 5
+      }
+    ]
+  }
+}
+```
+
+Save the file and run **Developer: Reload Window** in VS Code. Do not use
+`%USERPROFILE%` or `> NUL 2>&1` in these PowerShell hook commands.
 
 ### `.local` times out
 
@@ -542,6 +595,13 @@ curl -X POST 'http://ai-light-mac.local/button/Working%20-%20Yellow/press'
 ```
 
 The included clients already use the correct endpoints.
+
+### Still stuck?
+
+Copy the relevant error from **GitHub Copilot Chat Hooks** and ask an AI coding
+assistant to explain it together with your operating system, VS Code version,
+and the contents of `traffic-light.json`. Remove passwords or other private
+information before sharing configuration files.
 
 ### The status disappears
 
