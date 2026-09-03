@@ -396,7 +396,7 @@ The dashboard also includes a compact embedded mode intended for a Home Assistan
 
 ```yaml
 type: iframe
-url: http://192.168.0.105/?embed=1
+url: http://YOUR_IP_ADDRESS/?embed=1
 aspect_ratio: 50%
 title: Copilot Status
 ```
