@@ -397,7 +397,8 @@ The dashboard also includes a compact embedded mode intended for a Home Assistan
 ```yaml
 type: iframe
 url: http://192.168.0.105/?embed=1
-aspect_ratio: 85%
+aspect_ratio: 50%
+title: Copilot Status
 ```
 
 Do not include a title in the iframe card because the embedded dashboard already identifies itself through its status display. Replace the example IP with your device hostname or configured fallback IP.
