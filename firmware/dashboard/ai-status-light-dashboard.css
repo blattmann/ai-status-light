@@ -253,7 +253,9 @@ html.embed-mode body {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #1b1d22;
+  background:
+    radial-gradient(circle at 50% 18%, var(--glow), transparent 38%),
+    linear-gradient(145deg, var(--page-top), var(--page-bottom));
 }
 
 html.embed-mode .dashboard {
@@ -269,7 +271,7 @@ html.embed-mode .dashboard {
   justify-content: center;
   justify-items: stretch;
   gap: clamp(12px, 3vw, 20px);
-  overflow: hidden;
+  overflow: visible;
 }
 
 html.embed-mode .eyebrow,
@@ -290,6 +292,7 @@ html.embed-mode .signal {
   gap: clamp(4px, 0.7vw, 7px);
   border-radius: clamp(14px, 2vw, 20px);
   box-shadow: none;
+  overflow: visible;
 }
 
 html.embed-mode .signal::after {
@@ -503,5 +506,29 @@ html.embed-mode .connection {
     box-shadow:
       inset 0 9px 18px rgba(0, 0, 0, 0.9),
       inset 0 -2px 2px rgba(255, 255, 255, 0.06);
+  }
+}
+
+@keyframes favicon-red-flash {
+  0%,
+  7.4%,
+  15%,
+  22.4% {
+    fill: #ff3541;
+    filter: drop-shadow(0 0 9px rgba(255, 53, 65, 0.9));
+  }
+
+  7.5%,
+  14.9%,
+  22.5%,
+  100% {
+    fill: #17191c;
+    filter: none;
+  }
+}
+
+@keyframes favicon-yellow-pulse {
+  50% {
+    filter: brightness(0.68);
   }
 }
