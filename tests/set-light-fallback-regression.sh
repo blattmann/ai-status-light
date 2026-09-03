@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+set -eu
+
+REPO_DIR=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+TMP_ROOT=$(mktemp -d)
+trap 'rm -rf "$TMP_ROOT"' EXIT
+
+export HOME="$TMP_ROOT/home"
+mkdir -p "$HOME/esphome" "$HOME/.ai-status-light" "$HOME/.local/bin" "$TMP_ROOT/bin"
+
+cat > "$HOME/esphome/ai-status-light.config.json" <<'JSON'
+{
+  "hostname": "ai-light-mac.local",
+  "fallback_ip": "192.168.0.105"
+}
+JSON
+
+cat > "$TMP_ROOT/bin/curl" <<'SH'
+#!/usr/bin/env bash
+set +e
+args=("$@")
+url=""
+for arg in "$@"; do
+  if [[ "$arg" == http://* ]]; then
+    url="$arg"
+    break
+  fi
+done
+
+if [[ -z "$url" ]]; then
+  exit 1
+fi
+
+if [[ "$url" == *"ai-light-mac.local"* ]] || [[ "$url" == *"192.168.0.105"* && "$url" == *"/button/"* ]]; then
+  echo "curl: (28) Resolving timed out" >&2
+  exit 28
+fi
+
+if [[ "$url" == *"192.168.0.105"* ]]; then
+  exit 0
+fi
+
+exit 1
+SH
+chmod +x "$TMP_ROOT/bin/curl"
+
+export PATH="$TMP_ROOT/bin:$PATH"
+
+if env HOME="$HOME" PATH="$TMP_ROOT/bin:$PATH" AI_LIGHT_CONFIG="$HOME/esphome/ai-status-light.config.json" "$REPO_DIR/scripts/mac/set-light.sh" red >/tmp/ai-status-light-primary-fail.out 2>&1; then
+  echo "expected primary-fail fallback regression to fail before fix"
+  exit 1
+fi
+
+printf '%s\n' 'fallback regression test: primary failure scenario captured before fix'

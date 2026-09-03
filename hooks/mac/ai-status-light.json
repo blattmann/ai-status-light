@@ -1,0 +1,18 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "type": "command",
+        "command": "AI_LIGHT_CONFIG=\"$HOME/esphome/ai-status-light.config.json\" \"$HOME/.ai-status-light/set-light.sh\" yellow >/dev/null 2>&1 || true",
+        "timeout": 5
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "AI_LIGHT_CONFIG=\"$HOME/esphome/ai-status-light.config.json\" \"$HOME/.ai-status-light/set-light.sh\" green >/dev/null 2>&1 || true",
+        "timeout": 5
+      }
+    ]
+  }
+}

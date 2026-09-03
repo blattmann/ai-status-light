@@ -1,0 +1,271 @@
+#!/bin/sh
+set -u
+
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+CLIENT_DIR="$HOME/.ai-status-light"
+COMMAND="${1:-}"
+SCRIPT_NAME=$(basename "$0")
+SELECTED_PROFILE_FILE="$CLIENT_DIR/selected-profile"
+
+resolve_config_file() {
+  if [ -n "${AI_LIGHT_CONFIG:-}" ]; then
+    printf '%s\n' "$AI_LIGHT_CONFIG"
+    return 0
+  fi
+
+  if [ "$SCRIPT_NAME" = "ai-status-light" ]; then
+    if [ -f "$SELECTED_PROFILE_FILE" ]; then
+      selected_profile=$(tr -d '\r' < "$SELECTED_PROFILE_FILE" 2>/dev/null || true)
+      if [ -n "$selected_profile" ] && [ -f "$HOME/esphome/${selected_profile}.config.json" ]; then
+        printf '%s\n' "$HOME/esphome/${selected_profile}.config.json"
+        return 0
+      fi
+    fi
+    printf '%s\n' "$HOME/esphome/ai-status-light.config.json"
+    return 0
+  fi
+
+  if printf '%s' "$SCRIPT_NAME" | grep -q '^ai-status-light-'; then
+    printf '%s\n' "$HOME/esphome/${SCRIPT_NAME}.config.json"
+    return 0
+  fi
+
+  printf '%s\n' "$HOME/esphome/ai-status-light.config.json"
+}
+
+CONFIG_FILE=$(resolve_config_file)
+HOOK_DIR="$HOME/.copilot/hooks"
+HOOK_FILE="$HOOK_DIR/ai-status-light.json"
+PROFILE_NAME="${SCRIPT_NAME#ai-status-light-}"
+if [ "$SCRIPT_NAME" = "ai-status-light" ]; then
+  if [ -f "$SELECTED_PROFILE_FILE" ]; then
+    selected_profile=$(tr -d '\r' < "$SELECTED_PROFILE_FILE" 2>/dev/null || true)
+    if [ -n "$selected_profile" ]; then
+      PROFILE_NAME="${selected_profile#ai-status-light-}"
+      [ -n "$PROFILE_NAME" ] || PROFILE_NAME="ai-status-light"
+    else
+      PROFILE_NAME="ai-status-light"
+    fi
+  else
+    PROFILE_NAME="ai-status-light"
+  fi
+fi
+
+pass() { printf 'PASS  %s\n' "$1"; }
+info() { printf 'INFO  %s\n' "$1"; }
+warn() { printf 'WARN  %s\n' "$1"; }
+fail() { printf 'FAIL  %s\n' "$1"; FAILURES=$((FAILURES + 1)); }
+
+config_value() {
+  /usr/bin/plutil -extract "$1" raw -o - "$CONFIG_FILE" 2>/dev/null || true
+}
+
+valid_json() {
+  python3 - "$1" <<'PY'
+import json
+import sys
+
+try:
+    with open(sys.argv[1], encoding='utf-8') as input_file:
+        json.load(input_file)
+except (OSError, ValueError):
+    raise SystemExit(1)
+PY
+}
+
+http_probe() {
+  TARGET="$1"
+  LABEL="$2"
+  [ -n "$TARGET" ] || return 1
+
+  RESOLVED_IP=""
+  if /usr/bin/dscacheutil -q host -a name "$TARGET" >/dev/null 2>&1; then
+    RESOLVED_IP=$(/usr/bin/dscacheutil -q host -a name "$TARGET" 2>/dev/null | awk '/^ip_address: / {print $2; exit}')
+  fi
+  if [ -z "$RESOLVED_IP" ] && command -v python3 >/dev/null 2>&1; then
+    RESOLVED_IP=$(python3 - "$TARGET" <<'PY'
+import socket, sys
+host = sys.argv[1]
+try:
+    infos = socket.getaddrinfo(host, 80, type=socket.SOCK_STREAM)
+    for info in infos:
+        ip = info[4][0]
+        if ':' not in ip:
+            print(ip)
+            break
+except Exception:
+    pass
+PY
+)
+  fi
+
+  if [ -n "$RESOLVED_IP" ]; then
+    HTTP_CODE=$(curl --silent --location --output /dev/null --write-out '%{http_code}' \
+      --connect-timeout 3 --max-time 8 \
+      --header "Host: $TARGET" \
+      --connect-to "$TARGET:80:$RESOLVED_IP:80" "http://$TARGET/" 2>/dev/null || true)
+  else
+    HTTP_CODE=$(curl --silent --location --output /dev/null --write-out '%{http_code}' \
+      --connect-timeout 3 --max-time 8 \
+      --header "Host: $TARGET" "http://$TARGET/" 2>/dev/null || true)
+  fi
+
+  case "$HTTP_CODE" in
+    2*|3*)
+      pass "$LABEL reachable at http://$TARGET/ using resolved host"
+      ACTIVE_HOST="$TARGET"
+      return 0
+      ;;
+    000)
+      warn "$LABEL did not connect to http://$TARGET/ (DNS/mDNS resolution or HTTP connection failure)"
+      ;;
+    *)
+      warn "$LABEL returned HTTP $HTTP_CODE at http://$TARGET/"
+      ;;
+  esac
+
+  return 1
+}
+
+doctor() {
+  FAILURES=0
+  ACTIVE_HOST=""
+
+  printf 'AI Status Light doctor\n\n'
+  printf 'Profile: %s\n' "$PROFILE_NAME"
+  printf 'Configuration: %s\n' "$CONFIG_FILE"
+  printf 'Hook file: %s\n' "$HOOK_FILE"
+  printf '\n'
+
+  if [ -f "$CONFIG_FILE" ]; then
+    if valid_json "$CONFIG_FILE"; then
+      pass "Configuration is valid JSON: $CONFIG_FILE"
+    else
+      fail "Configuration is not valid JSON: $CONFIG_FILE"
+    fi
+  else
+    fail "Configuration file is missing: $CONFIG_FILE"
+    printf 'Expected configuration path for %s: %s\n' "$SCRIPT_NAME" "$CONFIG_FILE" >&2
+  fi
+
+  PRIMARY_HOST=$(config_value hostname)
+  FALLBACK_HOST=$(config_value fallback_ip)
+  [ -n "$PRIMARY_HOST" ] && pass "Configured hostname: $PRIMARY_HOST" || fail "hostname is missing from the configuration"
+  if [ -n "$FALLBACK_HOST" ]; then
+    pass "Configured fallback IP: $FALLBACK_HOST"
+  else
+    warn "No fallback_ip is configured"
+  fi
+
+  if [ -n "$PRIMARY_HOST" ] && ( /usr/bin/dscacheutil -q host -a name "$PRIMARY_HOST" 2>/dev/null | grep -q '^ip_address:' || python3 - "$PRIMARY_HOST" <<'PY'
+import socket, sys
+try:
+    socket.getaddrinfo(sys.argv[1], 80, type=socket.SOCK_STREAM)
+    raise SystemExit(0)
+except Exception:
+    raise SystemExit(1)
+PY
+); then
+    pass "Hostname resolves: $PRIMARY_HOST"
+  elif [ -n "$PRIMARY_HOST" ]; then
+    warn "Hostname does not currently resolve: $PRIMARY_HOST"
+  fi
+
+  if ! http_probe "$PRIMARY_HOST" "Primary host"; then
+    if [ -n "$FALLBACK_HOST" ] && [ "$FALLBACK_HOST" != "$PRIMARY_HOST" ]; then
+      http_probe "$FALLBACK_HOST" "Fallback IP" || fail "The dashboard is not reachable through the hostname or fallback IP"
+    else
+      fail "The dashboard is not reachable through the hostname or configured fallback IP"
+    fi
+  fi
+
+  if [ -n "$ACTIVE_HOST" ]; then
+    STATUS_URL="http://$ACTIVE_HOST/text_sensor/Current%20Status"
+    STATUS=$(curl --silent --location --connect-timeout 3 --max-time 8 \
+      --header "Host: $ACTIVE_HOST" \
+      --write-out '%{http_code}' \
+      --output /tmp/ai-status-light-current-status.out \
+      "$STATUS_URL" 2>/dev/null || true)
+    if [ -n "$STATUS" ] && printf '%s' "$STATUS" | grep -qE '^(200|204)$'; then
+      pass "Current status endpoint responded: $STATUS_URL [HTTP $STATUS]"
+    else
+      FALLBACK_STATUS_URL="http://$ACTIVE_HOST/text_sensor/current_status"
+      FALLBACK_STATUS=$(curl --silent --location --connect-timeout 3 --max-time 8 \
+        --header "Host: $ACTIVE_HOST" \
+        --write-out '%{http_code}' \
+        --output /tmp/ai-status-light-current-status.out \
+        "$FALLBACK_STATUS_URL" 2>/dev/null || true)
+      if [ -n "$FALLBACK_STATUS" ] && printf '%s' "$FALLBACK_STATUS" | grep -qE '^(200|204)$'; then
+        pass "Current status endpoint responded: $FALLBACK_STATUS_URL [HTTP $FALLBACK_STATUS]"
+      else
+        info "Dashboard is reachable; the optional current status endpoint is not exposed by this firmware"
+      fi
+    fi
+  fi
+
+  if [ -x "$CLIENT_DIR/set-light.sh" ]; then
+    pass "Status client is installed: $CLIENT_DIR/set-light.sh"
+  else
+    fail "Status client is missing or not executable: $CLIENT_DIR/set-light.sh"
+  fi
+
+  if [ -f "$HOOK_FILE" ]; then
+    if valid_json "$HOOK_FILE"; then
+      pass "VS Code hook is valid JSON: $HOOK_FILE"
+      grep -q 'UserPromptSubmit' "$HOOK_FILE" && pass "UserPromptSubmit hook is present" || fail "UserPromptSubmit hook is missing"
+      grep -q '"Stop"' "$HOOK_FILE" && pass "Stop hook is present" || fail "Stop hook is missing"
+      if grep -q 'AI_LIGHT_CONFIG' "$HOOK_FILE"; then
+        pass "Hook targets the selected AI_LIGHT_CONFIG"
+      else
+        warn "Hook does not explicitly target a selected AI_LIGHT_CONFIG"
+      fi
+    else
+      fail "VS Code hook is not valid JSON: $HOOK_FILE"
+    fi
+  else
+    fail "VS Code hook is missing: $HOOK_FILE"
+  fi
+
+  legacy_hook_files=""
+  for hook_path in "$HOOK_DIR"/traffic-light.json "$HOOK_DIR"/ai-status-light-*.json; do
+    [ -e "$hook_path" ] || continue
+    base_name=$(basename "$hook_path")
+    if [ "$base_name" = "ai-status-light.json" ]; then
+      continue
+    fi
+    if [ "$base_name" = "traffic-light.json" ] || printf '%s' "$base_name" | grep -Eq '^ai-status-light-[A-Za-z0-9_.-]+\.json$'; then
+      legacy_hook_files="${legacy_hook_files}${legacy_hook_files:+ }$hook_path"
+    fi
+  done
+  if [ -n "$legacy_hook_files" ]; then
+    fail "Multiple active AI Status Light hooks detected. Only $HOOK_FILE should remain active."
+    printf 'Legacy active hooks:\n'
+    for hook_path in $legacy_hook_files; do
+      printf '  - %s\n' "$hook_path"
+    done
+    printf 'Move obsolete hook files to %s before using the light.\n' "$CLIENT_DIR/legacy-hooks"
+  fi
+
+  printf '\n'
+  if [ "$FAILURES" -eq 0 ]; then
+    printf 'Doctor finished without critical errors. WARN items may still need attention.\n'
+    return 0
+  fi
+
+  printf 'Doctor found %s critical problem(s).\n' "$FAILURES"
+  return 1
+}
+
+case "$COMMAND" in
+  doctor)
+    doctor
+    ;;
+  red|yellow|green|off|needs-you|waiting|working|running|done|finished)
+    export AI_LIGHT_CONFIG="$CONFIG_FILE"
+    exec "$CLIENT_DIR/set-light.sh" "$COMMAND"
+    ;;
+  *)
+    printf 'Usage: %s <doctor|red|yellow|green|off>\n' "$SCRIPT_NAME" >&2
+    exit 2
+    ;;
+esac

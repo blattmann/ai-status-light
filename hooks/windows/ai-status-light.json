@@ -1,0 +1,18 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "type": "command",
+        "windows": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"$env:USERPROFILE\\.ai-status-light\\set-light.ps1\" yellow -ConfigFile \"$env:USERPROFILE\\esphome\\ai-status-light.config.json\"",
+        "timeout": 5
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "windows": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"$env:USERPROFILE\\.ai-status-light\\set-light.ps1\" green -ConfigFile \"$env:USERPROFILE\\esphome\\ai-status-light.config.json\"",
+        "timeout": 5
+      }
+    ]
+  }
+}
