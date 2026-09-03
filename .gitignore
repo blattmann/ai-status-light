@@ -24,6 +24,7 @@ app/.nuxt
 # misc
 .DS_Store
 *.pem
+__work
 
 # debug
 npm-debug.log*
