@@ -18,6 +18,7 @@ The light changes automatically when Copilot starts or finishes a turn. A local 
 - [Install on Linux](#install-on-linux)
 - [Configure your status light](#configure-your-status-light)
 - [Use multiple status lights](#use-multiple-status-lights)
+- [Home Assistant (optional)](#home-assistant-optional)
 - [Test the lights manually](#test-the-lights-manually)
 - [Connect VS Code Copilot](#connect-vs-code-copilot)
 - [Understand the status colors](#understand-the-status-colors)
@@ -29,6 +30,8 @@ The light changes automatically when Copilot starts or finishes a turn. A local 
 - [Project contents](#project-contents)
 - [Contributing](#contributing)
 - [License](#license)
+
+<p align="right"><a href="#readme-top">↑ Back to top</a></p>
 
 ## Quick start
 
@@ -341,6 +344,70 @@ Multiple active legacy hooks can trigger multiple different lights. The installe
 
 <p align="right"><a href="#readme-top">↑ Back to top</a></p>
 
+## Home Assistant (optional)
+
+Home Assistant support is optional. You do not need Home Assistant, HACS, or any custom integration for AI Status Light to work.
+
+AI Status Light uses ESPHome's native Home Assistant integration. After you install the updated firmware once, Home Assistant should discover the device automatically on the local network.
+
+- No HACS installation is required.
+- No custom Home Assistant integration is required.
+- The local dashboard and VS Code hook continue working without Home Assistant.
+- The ESPHome native API is intended for a trusted local network and is left unencrypted by default so it stays beginner-friendly.
+- If you later want to add API encryption, use a placeholder or `!secret` example and configure the same key when adding the device in Home Assistant.
+
+Example advanced configuration:
+
+```yaml
+api:
+  reboot_timeout: 0s
+  encryption:
+    key: !secret ai_status_light_api_key
+```
+
+For most users, the default unencrypted ESPHome API is enough and does not require any Home Assistant-specific secrets in this repository.
+
+### What Home Assistant should discover
+
+After the updated firmware is installed, Home Assistant should find these entities automatically:
+
+- `Needs You - Red`
+- `Working - Yellow`
+- `Done - Green`
+- `Off`
+- `Current Status`
+- `Device availability`
+
+The project uses the existing ESPHome buttons and current-status text sensor as the source of truth, so there are no duplicate control commands or separate status logic. When you press a button in Home Assistant, it changes the same underlying status and updates the physical light, built-in LED, text status, and dashboard exactly as the existing controls do.
+
+### Checking the integration
+
+Open Home Assistant and look for the device in:
+
+- Settings → Devices & services → Integrations
+
+If it is not discovered automatically, add the ESPHome integration manually and search for the device by hostname or the configured fallback IP.
+
+If you use a named profile, each D1 Mini still has its own hostname and config. Multiple lights in one Home Assistant installation are supported as separate ESPHome devices, each with its own entity set.
+
+### Home Assistant dashboard card
+
+The dashboard also includes a compact embedded mode intended for a Home Assistant dashboard card. Use the URL below with the device's local IP, hostname, or configured fallback IP:
+
+```yaml
+type: iframe
+url: http://192.168.0.105/?embed=1
+aspect_ratio: 85%
+```
+
+Do not include a title in the iframe card because the embedded dashboard already identifies itself through its status display. Replace the example IP with your device hostname or configured fallback IP.
+
+The embedded dashboard is designed to fit inside a single Home Assistant card without scrollbars. It hides the larger standalone header and keeps the traffic light, current status, descriptions, control buttons, and connection indicator visible in a compact layout.
+
+The local dashboard and VS Code integration do not depend on Home Assistant. Adding this feature requires installing the updated firmware once; client-only setup is not enough.
+
+<p align="right"><a href="#readme-top">↑ Back to top</a></p>
+
 ## Test the lights manually
 
 The same manual commands work across macOS, Windows, and Linux:
@@ -516,6 +583,42 @@ This is caused by stale or legacy hook files that remain active in the user hook
 - confirm that the file is valid JSON
 - check `hostname`, `fallback_ip`, and `device_name`
 - ensure the config file name matches the actual command profile when using a named profile
+
+### Home Assistant does not discover the light
+
+- confirm that the updated firmware with the native API is installed on the D1 Mini
+- verify that the device is reachable by browser on its normal local address
+- check that the device is on the same local network as Home Assistant
+- wait a few minutes and reload the Home Assistant integrations page
+- if discovery still does not happen, add the ESPHome integration manually using the configured hostname or the numeric fallback IP
+
+### The device is reachable through the browser but not Home Assistant
+
+This usually means the ESPHome agent is not running, the device is on a different network segment, or the device has been updated without a fresh reboot. Confirm the device is online, restart it if needed, and verify the Home Assistant server can reach the D1 Mini over LAN.
+
+### The API entity names do not appear
+
+Check the ESPHome device after the firmware update to make sure the existing button and text-sensor names are present:
+
+- `Needs You - Red`
+- `Working - Yellow`
+- `Done - Green`
+- `Off`
+- `Current Status`
+
+If names are missing, re-check the firmware and ensure you did not duplicate or rename the existing template entities.
+
+### Home Assistant reports an encryption-key mismatch
+
+This is expected if the device was configured with an encryption key and Home Assistant was not configured with the same value. Remove the `encryption:` block for a basic trusted-local-network setup, or configure the same `key` on both sides.
+
+### The device repeatedly restarts when Home Assistant is unavailable
+
+This is prevented by `reboot_timeout: 0s`. If the board is rebooting repeatedly, verify that the firmware still includes that exact setting and that no older build is installed.
+
+### Multiple AI Status Lights in one Home Assistant installation
+
+Each D1 Mini should have its own ESPHome device and its own hostname or IP. Keep a separate config and compatible entity names per light, and avoid reusing the same device name across multiple units.
 
 ### The dashboard works but Doctor cannot read the current status
 

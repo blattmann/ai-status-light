@@ -189,26 +189,21 @@ PY
   fi
 
   if [ -n "$ACTIVE_HOST" ]; then
-    STATUS_URL="http://$ACTIVE_HOST/text_sensor/Current%20Status"
+    STATUS_URL="http://$ACTIVE_HOST/text_sensor/current_status"
     STATUS=$(curl --silent --location --connect-timeout 3 --max-time 8 \
       --header "Host: $ACTIVE_HOST" \
       --write-out '%{http_code}' \
       --output /tmp/ai-status-light-current-status.out \
       "$STATUS_URL" 2>/dev/null || true)
     if [ -n "$STATUS" ] && printf '%s' "$STATUS" | grep -qE '^(200|204)$'; then
-      pass "Current status endpoint responded: $STATUS_URL [HTTP $STATUS]"
-    else
-      FALLBACK_STATUS_URL="http://$ACTIVE_HOST/text_sensor/current_status"
-      FALLBACK_STATUS=$(curl --silent --location --connect-timeout 3 --max-time 8 \
-        --header "Host: $ACTIVE_HOST" \
-        --write-out '%{http_code}' \
-        --output /tmp/ai-status-light-current-status.out \
-        "$FALLBACK_STATUS_URL" 2>/dev/null || true)
-      if [ -n "$FALLBACK_STATUS" ] && printf '%s' "$FALLBACK_STATUS" | grep -qE '^(200|204)$'; then
-        pass "Current status endpoint responded: $FALLBACK_STATUS_URL [HTTP $FALLBACK_STATUS]"
+      STATUS_VALUE=$(tr -d '\r\n' </tmp/ai-status-light-current-status.out 2>/dev/null || true)
+      if [ -n "$STATUS_VALUE" ]; then
+        pass "Current status endpoint responded: $STATUS_URL [HTTP $STATUS, state=$STATUS_VALUE]"
       else
-        info "Dashboard is reachable; the optional current status endpoint is not exposed by this firmware"
+        pass "Current status endpoint responded: $STATUS_URL [HTTP $STATUS]"
       fi
+    else
+      info "Dashboard is reachable; current status is not available at $STATUS_URL"
     fi
   fi
 

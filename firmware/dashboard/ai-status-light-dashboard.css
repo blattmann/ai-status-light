@@ -50,6 +50,8 @@ body[data-state="green"] {
   --glow: rgba(50, 218, 116, 0.3);
 }
 
+/* Standalone dashboard */
+
 .dashboard {
   width: min(100%, 780px);
   min-height: 100vh;
@@ -60,6 +62,10 @@ body[data-state="green"] {
   justify-items: center;
   align-content: center;
   gap: 22px;
+}
+
+.status-panel {
+  min-width: 0;
 }
 
 .eyebrow {
@@ -78,6 +84,8 @@ h1 {
   letter-spacing: -0.04em;
 }
 
+/* Traffic light */
+
 .signal {
   position: relative;
   width: 156px;
@@ -95,8 +103,8 @@ h1 {
 .signal::after {
   content: "";
   position: absolute;
-  left: 50%;
   top: 100%;
+  left: 50%;
   width: 20px;
   height: 30px;
   transform: translateX(-50%);
@@ -106,9 +114,9 @@ h1 {
 
 .lamp {
   width: 114px;
-  aspect-ratio: 1;
-  border-radius: 50%;
+  aspect-ratio: 1 / 1;
   border: 7px solid #090a0b;
+  border-radius: 50%;
   background: #17191c;
   box-shadow:
     inset 0 9px 18px rgba(0, 0, 0, 0.9),
@@ -124,6 +132,7 @@ body[data-state="red"] .lamp-red {
     0 0 18px #ff3541,
     0 0 54px rgba(255, 53, 65, 0.72),
     inset 0 -16px 24px #a3000a;
+  animation: needs-you-board-flash 2s linear infinite;
 }
 
 body[data-state="yellow"] .lamp-yellow {
@@ -143,15 +152,11 @@ body[data-state="green"] .lamp-green {
     inset 0 -16px 24px #087133;
 }
 
-@keyframes working-pulse {
-  50% {
-    filter: brightness(0.68);
-  }
-}
+/* Status copy */
 
 .status-copy {
-  text-align: center;
   margin-top: 30px;
+  text-align: center;
 }
 
 .status-copy strong {
@@ -169,14 +174,17 @@ body[data-state="green"] .lamp-green {
   font-size: 0.92rem;
 }
 
+/* Controls */
+
 .controls {
   width: min(100%, 560px);
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
 }
 
 .control {
+  min-width: 0;
   min-height: 48px;
   padding: 11px 8px;
   border: 1px solid rgba(255, 255, 255, 0.16);
@@ -212,12 +220,16 @@ body[data-state="green"] .lamp-green {
     0 0 24px var(--glow);
 }
 
+/* Connection */
+
 .connection {
   display: flex;
   align-items: center;
   gap: 7px;
   color: rgba(255, 255, 255, 0.5);
   font-size: 0.75rem;
+  justify-content: center;
+  padding: 15px;
 }
 
 .connection::before {
@@ -232,6 +244,132 @@ body[data-state="green"] .lamp-green {
   background: #41d97b;
   box-shadow: 0 0 9px rgba(65, 217, 123, 0.9);
 }
+
+/* Home Assistant embedded mode */
+
+html.embed-mode body {
+  min-height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #1b1d22;
+}
+
+html.embed-mode .dashboard {
+  width: min(calc(100% - 24px), 320px);
+  max-width: 320px;
+  min-height: 100dvh;
+  margin-inline: auto;
+  padding: clamp(12px, 2vh, 20px) 0;
+  display: grid;
+  grid-template-columns: clamp(50px, 7vw, 60px) minmax(0, 1fr);
+  align-items: center;
+  align-content: center;
+  justify-content: center;
+  justify-items: stretch;
+  gap: clamp(12px, 3vw, 20px);
+  overflow: hidden;
+}
+
+html.embed-mode .eyebrow,
+html.embed-mode h1 {
+  display: none;
+}
+
+html.embed-mode .signal {
+  width: clamp(50px, 7vw, 60px);
+  height: auto;
+  max-width: 60px;
+  max-height: 150px;
+  aspect-ratio: 2 / 5;
+  padding: clamp(8px, 1.3vw, 12px);
+  display: grid;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  align-content: center;
+  gap: clamp(4px, 0.7vw, 7px);
+  border-radius: clamp(14px, 2vw, 20px);
+  box-shadow: none;
+}
+
+html.embed-mode .signal::after {
+  width: clamp(8px, 1.2vw, 12px);
+  height: clamp(12px, 2.4vh, 18px);
+}
+
+html.embed-mode .lamp {
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 1 / 1;
+  align-self: center;
+  justify-self: center;
+  border: 3px solid #090a0b;
+}
+
+html.embed-mode .status-panel {
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: clamp(4px, 1vh, 8px);
+}
+
+html.embed-mode .status-copy {
+  margin-top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: center;
+}
+
+html.embed-mode .status-copy strong {
+  display: block;
+  font-size: clamp(1rem, 0.85rem + 0.8vw, 1.35rem);
+  line-height: 1.1;
+  text-align: center;
+}
+
+html.embed-mode .status-copy span {
+  min-height: 0;
+  margin-top: 0;
+  font-size: clamp(0.66rem, 0.6rem + 0.3vw, 0.8rem);
+  line-height: 1.2;
+  text-align: center;
+}
+
+html.embed-mode .controls {
+  display: none;
+}
+
+html.embed-mode .connection {
+  margin-top: 0;
+  font-size: clamp(0.64rem, 0.58rem + 0.3vw, 0.72rem);
+}
+
+/* Compact embedded cards */
+
+@media (max-height: 440px) {
+  html.embed-mode .dashboard {
+    width: min(calc(100% - 16px), 280px);
+    padding: 6px 0;
+    grid-template-columns: clamp(44px, 14vh, 54px) minmax(0, 1fr);
+    gap: clamp(8px, 2vw, 14px);
+  }
+
+  html.embed-mode .signal {
+    width: clamp(44px, 14vh, 54px);
+    max-width: 54px;
+    max-height: 135px;
+    padding: clamp(6px, 1vh, 8px);
+    gap: 4px;
+  }
+}
+
+/* Standalone mobile layout */
 
 @media (max-width: 520px) {
   .dashboard {
@@ -262,7 +400,21 @@ body[data-state="green"] .lamp-green {
   }
 
   .controls {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  html.embed-mode .dashboard {
+    width: min(calc(100% - 20px), 320px);
+    min-height: 100dvh;
+    padding: 8px 0 6px;
+    grid-template-columns: clamp(50px, 18vw, 60px) minmax(0, 1fr);
+    align-content: center;
+    gap: clamp(10px, 3vw, 16px);
+  }
+
+  html.embed-mode .signal {
+    width: clamp(50px, 18vw, 60px);
+    padding: clamp(8px, 2vw, 10px);
   }
 }
 
@@ -293,6 +445,23 @@ body[data-state="green"] .lamp-green {
     min-height: 44px;
     font-size: 0.82rem;
   }
+
+  html.embed-mode .signal {
+    width: clamp(46px, 17vw, 56px);
+    max-width: 56px;
+    padding: 7px;
+    gap: 4px;
+    border-radius: 14px;
+  }
+
+  html.embed-mode .lamp {
+    width: 100%;
+    border-width: 3px;
+  }
+
+  html.embed-mode .status-copy span {
+    margin-top: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -303,5 +472,36 @@ body[data-state="green"] .lamp-green {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* Keyframes */
+
+@keyframes working-pulse {
+  50% {
+    filter: brightness(0.68);
+  }
+}
+
+@keyframes needs-you-board-flash {
+  0%,
+  7.4%,
+  15%,
+  22.4% {
+    background: #ff3541;
+    box-shadow:
+      0 0 18px #ff3541,
+      0 0 54px rgba(255, 53, 65, 0.72),
+      inset 0 -16px 24px #a3000a;
+  }
+
+  7.5%,
+  14.9%,
+  22.5%,
+  100% {
+    background: #17191c;
+    box-shadow:
+      inset 0 9px 18px rgba(0, 0, 0, 0.9),
+      inset 0 -2px 2px rgba(255, 255, 255, 0.06);
   }
 }

@@ -6,6 +6,12 @@ if (!viewport) {
 }
 viewport.content = "width=device-width, initial-scale=1, viewport-fit=cover";
 
+const params = new URLSearchParams(window.location.search);
+const isEmbedded = params.get("embed") === "1";
+const root = document.documentElement;
+root.classList.toggle("embed-mode", isEmbedded);
+root.dataset.embed = String(isEmbedded);
+
 const states = {
   off: {
     label: "Off",
@@ -40,17 +46,19 @@ dashboard.innerHTML = `
     <div class="lamp lamp-yellow" aria-hidden="true"></div>
     <div class="lamp lamp-green" aria-hidden="true"></div>
   </div>
-  <div class="status-copy" aria-live="polite">
-    <strong>Off</strong>
-    <span>No active agent status</span>
+  <div class="status-panel">
+    <div class="status-copy" aria-live="polite">
+      <strong>Off</strong>
+      <span>No active agent status</span>
+    </div>
+    <div class="controls" aria-label="Set status">
+      <button class="control" type="button" data-set-state="red">Needs you</button>
+      <button class="control" type="button" data-set-state="yellow">Working</button>
+      <button class="control" type="button" data-set-state="green">Done</button>
+      <button class="control" type="button" data-set-state="off">Off</button>
+    </div>
+    <div class="connection" data-connected="false">Connecting</div>
   </div>
-  <div class="controls" aria-label="Set status">
-    <button class="control" type="button" data-set-state="red">Needs you</button>
-    <button class="control" type="button" data-set-state="yellow">Working</button>
-    <button class="control" type="button" data-set-state="green">Done</button>
-    <button class="control" type="button" data-set-state="off">Off</button>
-  </div>
-  <div class="connection" data-connected="false">Connecting</div>
 `;
 
 if (originalApp) {
@@ -67,7 +75,9 @@ const connection = dashboard.querySelector(".connection");
 const controls = [...dashboard.querySelectorAll("[data-set-state]")];
 
 function setState(nextState) {
-  const state = String(nextState || "").trim().toLowerCase();
+  const state = String(nextState || "")
+    .trim()
+    .toLowerCase();
   if (!states[state]) return;
 
   document.body.dataset.state = state;
@@ -75,7 +85,10 @@ function setState(nextState) {
   statusDetail.textContent = states[state].detail;
   signal.setAttribute("aria-label", `Traffic light: ${states[state].label}`);
   controls.forEach((button) => {
-    button.setAttribute("aria-pressed", String(button.dataset.setState === state));
+    button.setAttribute(
+      "aria-pressed",
+      String(button.dataset.setState === state),
+    );
   });
   updateFavicon(state);
 }
@@ -137,7 +150,10 @@ events.addEventListener("state", (event) => {
   try {
     const data = JSON.parse(event.data);
     const identity = `${data.id || ""} ${data.name || ""}`.toLowerCase();
-    if (identity.includes("current_status") || identity.includes("current status")) {
+    if (
+      identity.includes("current_status") ||
+      identity.includes("current status")
+    ) {
       setState(data.state ?? data.value);
     } else if (
       identity.includes("dashboard_page_title") ||

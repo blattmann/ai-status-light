@@ -21,6 +21,9 @@ esp8266:
 
 logger:
 
+api:
+  reboot_timeout: 0s
+
 wifi:
   ap:
     ssid: "${fallback_ap_name}"
