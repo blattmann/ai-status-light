@@ -32,4 +32,11 @@ grep -q 'AI_LIGHT_CONFIG=' <<< "$OUTPUT"
 grep -q "AI_LIGHT_CONFIG=$HOME/esphome/ai-status-light-mac.config.json" <<< "$OUTPUT"
 grep -q 'STATE=red' <<< "$OUTPUT"
 
+NAMED_OUTPUT=$(AI_LIGHT_CONFIG="$HOME/esphome/ai-status-light-mac.config.json" "$REPO_DIR/scripts/mac/ai-status-light-mac" red 2>&1)
+printf '%s\n' "$NAMED_OUTPUT"
+
+grep -q 'AI_LIGHT_CONFIG=' <<< "$NAMED_OUTPUT"
+grep -q "AI_LIGHT_CONFIG=$HOME/esphome/ai-status-light-mac.config.json" <<< "$NAMED_OUTPUT"
+grep -q 'STATE=red' <<< "$NAMED_OUTPUT"
+
 echo "runtime handoff regression passed"

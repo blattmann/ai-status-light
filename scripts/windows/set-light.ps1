@@ -33,13 +33,13 @@ $primaryHost = if ($HostName) { $HostName } else { $config.hostname }
 $fallbackHost = $config.fallback_ip
 
 $buttonNames = @{
-    red    = "Needs You - Red"
-    yellow = "Working - Yellow"
-    green  = "Done - Green"
+    red    = "Needs%20You%20-%20Red"
+    yellow = "Working%20-%20Yellow"
+    green  = "Done%20-%20Green"
     off    = "Off"
 }
 
-$encodedButton = [Uri]::EscapeDataString($buttonNames[$State])
+$encodedButton = $buttonNames[$State]
 
 function Resolve-HostAddress([string]$TargetHost) {
     if (-not $TargetHost) { return $null }

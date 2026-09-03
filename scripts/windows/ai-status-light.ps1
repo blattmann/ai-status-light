@@ -132,18 +132,17 @@ function Invoke-Doctor {
     }
 
     if ($script:activeHost) {
-        $statusUrl = "http://$($script:activeHost)/text_sensor/Current%20Status"
+        $statusUrl = "http://$($script:activeHost)/text_sensor/current_status"
         try {
-            $status = Invoke-RestMethod -Uri $statusUrl -Method Get -TimeoutSec 8 -MaximumRedirection 5
-            Write-Pass "Current status endpoint responded: $statusUrl"
-        } catch {
-            $fallbackStatusUrl = "http://$($script:activeHost)/text_sensor/current_status"
-            try {
-                $status = Invoke-RestMethod -Uri $fallbackStatusUrl -Method Get -TimeoutSec 8 -MaximumRedirection 5
-                Write-Pass "Current status endpoint responded: $fallbackStatusUrl"
-            } catch {
-                Write-Info "Dashboard is reachable; the optional current status endpoint is not exposed by this firmware"
+            $statusValue = Invoke-RestMethod -Uri $statusUrl -Method Get -TimeoutSec 8 -MaximumRedirection 5
+            $stateText = if ($null -ne $statusValue) { [string]$statusValue } else { "" }
+            if ($stateText) {
+                Write-Pass "Current status endpoint responded: $statusUrl [state=$stateText]"
+            } else {
+                Write-Pass "Current status endpoint responded: $statusUrl"
             }
+        } catch {
+            Write-Info "Dashboard is reachable; current status is not available at $statusUrl"
         }
     }
 

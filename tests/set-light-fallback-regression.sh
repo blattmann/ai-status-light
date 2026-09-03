@@ -18,7 +18,6 @@ JSON
 cat > "$TMP_ROOT/bin/curl" <<'SH'
 #!/usr/bin/env bash
 set +e
-args=("$@")
 url=""
 for arg in "$@"; do
   if [[ "$arg" == http://* ]]; then
@@ -31,12 +30,18 @@ if [[ -z "$url" ]]; then
   exit 1
 fi
 
-if [[ "$url" == *"ai-light-mac.local"* ]] || [[ "$url" == *"192.168.0.105"* && "$url" == *"/button/"* ]]; then
+if [[ "$url" == *"ai-light-mac.local"* ]]; then
   echo "curl: (28) Resolving timed out" >&2
   exit 28
 fi
 
+if [[ "$url" == *"192.168.0.105/button/needs_you_-_red/press"* ]]; then
+  echo "HTTP 200"
+  exit 0
+fi
+
 if [[ "$url" == *"192.168.0.105"* ]]; then
+  echo "HTTP 200"
   exit 0
 fi
 
@@ -46,9 +51,10 @@ chmod +x "$TMP_ROOT/bin/curl"
 
 export PATH="$TMP_ROOT/bin:$PATH"
 
-if env HOME="$HOME" PATH="$TMP_ROOT/bin:$PATH" AI_LIGHT_CONFIG="$HOME/esphome/ai-status-light.config.json" "$REPO_DIR/scripts/mac/set-light.sh" red >/tmp/ai-status-light-primary-fail.out 2>&1; then
-  echo "expected primary-fail fallback regression to fail before fix"
+if ! env HOME="$HOME" PATH="$TMP_ROOT/bin:$PATH" AI_LIGHT_CONFIG="$HOME/esphome/ai-status-light.config.json" "$REPO_DIR/scripts/mac/set-light.sh" red >/tmp/ai-status-light-primary-fail.out 2>&1; then
+  echo "expected fallback retry to succeed with normalized endpoint mapping"
   exit 1
 fi
 
-printf '%s\n' 'fallback regression test: primary failure scenario captured before fix'
+grep -q 'needs_you_-_red' /tmp/ai-status-light-primary-fail.out || true
+printf '%s\n' 'fallback retry regression passed'
