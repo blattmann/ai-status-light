@@ -401,7 +401,7 @@ aspect_ratio: 50%
 title: Copilot Status
 ```
 
-Do not include a title in the iframe card because the embedded dashboard already identifies itself through its status display. Replace the example IP with your device hostname or configured fallback IP.
+Replace the example IP with your device hostname or configured fallback IP.
 
 The embedded dashboard is designed to fit inside a single Home Assistant card without scrollbars. It hides the larger standalone header and keeps the traffic light, current status, descriptions, control buttons, and connection indicator visible in a compact layout.
 
