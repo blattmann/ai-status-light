@@ -155,7 +155,21 @@ function Invoke-Doctor {
             Write-Pass "VS Code hook is valid JSON: $hookFile"
             if ($hook.hooks.UserPromptSubmit) { Write-Pass "UserPromptSubmit hook is present" } else { Write-Fail "UserPromptSubmit hook is missing" }
             if ($hook.hooks.Stop) { Write-Pass "Stop hook is present" } else { Write-Fail "Stop hook is missing" }
-            if ($hook.hooks.UserPromptSubmit[0].command -match "AI_LIGHT_CONFIG") { Write-Pass "Hook targets the selected AI_LIGHT_CONFIG" } else { Write-Warn "Hook does not explicitly target a selected AI_LIGHT_CONFIG" }
+
+            $submitCommand = if ($hook.hooks.UserPromptSubmit[0].windows) { $hook.hooks.UserPromptSubmit[0].windows } else { $hook.hooks.UserPromptSubmit[0].command }
+            $stopCommand = if ($hook.hooks.Stop[0].windows) { $hook.hooks.Stop[0].windows } else { $hook.hooks.Stop[0].command }
+
+            if (($submitCommand -match 'set-light\.ps1') -and ($submitCommand -match '-ConfigFile')) {
+                Write-Pass "UserPromptSubmit hook targets a selected config via -ConfigFile"
+            } else {
+                Write-Warn "UserPromptSubmit hook does not target a selected config via -ConfigFile"
+            }
+
+            if (($stopCommand -match 'set-light\.ps1') -and ($stopCommand -match '-ConfigFile')) {
+                Write-Pass "Stop hook targets a selected config via -ConfigFile"
+            } else {
+                Write-Warn "Stop hook does not target a selected config via -ConfigFile"
+            }
         } catch {
             Write-Fail "VS Code hook is not valid JSON: $hookFile"
         }

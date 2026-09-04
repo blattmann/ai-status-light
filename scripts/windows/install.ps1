@@ -116,14 +116,14 @@ function Write-AutoHook([string]$SelectedProfile) {
             UserPromptSubmit = @(
                 [ordered]@{
                     type = "command"
-                    windows = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$env:USERPROFILE\.ai-status-light\ai-status-light.ps1`" yellow -ConfigFile `"$selectedConfig`""
+                    windows = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$env:USERPROFILE\.ai-status-light\set-light.ps1`" yellow -ConfigFile `"$selectedConfig`""
                     timeout = 12
                 }
             )
             Stop = @(
                 [ordered]@{
                     type = "command"
-                    windows = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$env:USERPROFILE\.ai-status-light\ai-status-light.ps1`" green -ConfigFile `"$selectedConfig`""
+                    windows = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$env:USERPROFILE\.ai-status-light\set-light.ps1`" green -ConfigFile `"$selectedConfig`""
                     timeout = 12
                 }
             )
