@@ -134,10 +134,43 @@ function Write-AutoHook([string]$SelectedProfile) {
     $hookJson | Set-Content -Path $autoHookFile -Encoding UTF8
 }
 
+function Sync-DashboardAssets {
+    New-Item -ItemType Directory -Force -Path (Join-Path $esphomeDir "dashboard") | Out-Null
+    Copy-Item (Join-Path $projectRoot "firmware\dashboard\ai-status-light-dashboard.css") (Join-Path $esphomeDir "dashboard\ai-status-light-dashboard.css") -Force
+    Copy-Item (Join-Path $projectRoot "firmware\dashboard\ai-status-light-dashboard.js") (Join-Path $esphomeDir "dashboard\ai-status-light-dashboard.js") -Force
+    Write-Host "Synced dashboard assets to $esphomeDir\dashboard"
+}
+
+function Backup-FileIfExists([string]$Path) {
+    if (-not (Test-Path $Path)) { return }
+    $backupPath = "$Path.bak.$([DateTime]::Now.ToString('yyyyMMdd-HHmmss'))"
+    Copy-Item -Path $Path -Destination $backupPath -Force
+    Write-Host "Backed up $Path -> $backupPath"
+}
+
+function Write-ProfileYaml([string]$ProfileName) {
+    $configPath = Join-Path $esphomeDir "$ProfileName.config.json"
+    if (-not (Test-Path $configPath)) { return }
+
+    $yamlPath = Join-Path $esphomeDir "$ProfileName.yaml"
+    Backup-FileIfExists $yamlPath
+
+    $sourceYamlPath = Join-Path $projectRoot "firmware\ai-status-light.yaml"
+    $yamlText = Get-Content -Path $sourceYamlPath -Raw
+    $yamlText = [regex]::Replace($yamlText, '(?m)^substitutions:\s*.*$', "substitutions: !include $ProfileName.config.json", 1)
+    if ($yamlText -notmatch '(?m)^substitutions:') {
+        $yamlText = "substitutions: !include $ProfileName.config.json`n$yamlText"
+    }
+
+    $yamlText | Set-Content -Path $yamlPath -Encoding UTF8
+    Write-Host "Wrote $yamlPath for $configPath"
+}
+
 New-Item -ItemType Directory -Force -Path $clientDir, $hookDir, $esphomeDir | Out-Null
 Copy-Item "$scriptDir\set-light.ps1" "$clientDir\set-light.ps1" -Force
 Copy-Item "$scriptDir\ai-status-light.ps1" "$clientDir\ai-status-light.ps1" -Force
 Copy-Item "$scriptDir\ai-status-light.cmd" "$clientDir\ai-status-light.cmd" -Force
+Sync-DashboardAssets
 
 $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
 $pathEntries = @($userPath -split ";" | Where-Object { $_ })
@@ -150,10 +183,14 @@ $profileConfigs = @(Get-ChildItem "$esphomeDir\ai-status-light*.config.json" -Er
 $profileNames = @($profileConfigs | ForEach-Object { $_.BaseName } | Where-Object { $_ -ne "ai-status-light" })
 foreach ($profileName in $profileNames) {
     Install-ProfileCommand $profileName
+    Write-ProfileYaml $profileName
 }
 
 if ($profileConfigs.Count -eq 0 -and -not (Test-Path $genericConfigFile)) {
     Copy-Item "$projectRoot\firmware\ai-status-light.config.json" $genericConfigFile
+}
+if (Test-Path $genericConfigFile) {
+    Write-ProfileYaml "ai-status-light"
 }
 
 Move-LegacyHooks
@@ -173,3 +210,4 @@ Write-Host "Installed command names: $(($profileNames + @('ai-status-light')) | 
 Write-Host "VS Code hook: $autoHookFile"
 Write-Host "Diagnostic command: ai-status-light doctor"
 Write-Host "Open a new PowerShell window before using the ai-status-light command."
+Write-Host "ESPHome firmware must now be rebuilt and reinstalled with the updated YAML and dashboard assets in $esphomeDir."

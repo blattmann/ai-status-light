@@ -91,25 +91,28 @@ script:
       - output.turn_off: yellow_output
       - output.turn_off: green_output
 
-  # Built-in LED: two short flashes every two seconds.
+  # Built-in LED and red lamp: two short flashes every two seconds.
   - id: needs_you_pattern
     mode: restart
     then:
       - text_sensor.template.publish:
           id: current_status
           state: "red"
-      - output.turn_on: red_output
       - while:
           condition:
             lambda: return true;
           then:
             - output.turn_on: onboard_led
+            - output.turn_on: red_output
             - delay: 150ms
             - output.turn_off: onboard_led
+            - output.turn_off: red_output
             - delay: 150ms
             - output.turn_on: onboard_led
+            - output.turn_on: red_output
             - delay: 150ms
             - output.turn_off: onboard_led
+            - output.turn_off: red_output
             - delay: 1550ms
 
   # Built-in LED and yellow lamp: steady half-second blink.

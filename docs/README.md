@@ -146,36 +146,26 @@ sudo usermod -a -G dialout "$USER"
 
 ### 2. Put the project into the ESPHome configuration folder
 
-ESPHome looks in `~/esphome` by default.
+ESPHome looks in `~/esphome` by default. The setup launchers handle this step for you: they sync the current dashboard CSS and JavaScript into the user ESPHome folder and generate complete profile-specific YAML files from the current firmware template. Returning users should rerun the OS setup launcher instead of copying dashboard assets manually.
 
-#### macOS
+The current dashboard files, profile YAML files, and config JSON files are kept in the user `~/esphome` folder, while the installer preserves any existing `*.config.json` and `secrets.yaml` files without overwriting them. If you already have a profile or custom secrets file, the launcher leaves it alone and only updates the generated YAML wrappers and dashboard assets that are safe to sync.
 
-1. Open Finder.
-2. Press **Command + Shift + G**.
-3. Enter `~/esphome` and press Enter.
-4. Copy these items from the extracted project into that folder:
-   - `firmware/dashboard/`
-   - `firmware/ai-status-light.config.json`
-   - `firmware/ai-status-light.yaml`
+After the launcher completes, rebuild and reinstall the ESPHome firmware so the device picks up the updated YAML and dashboard files.
 
-#### Windows
+### 3. Connect an external traffic-light module
 
-1. Open File Explorer.
-2. Go to `%USERPROFILE%\esphome`.
-3. Copy `dashboard`, `ai-status-light.config.json`, and `ai-status-light.yaml` from the extracted project.
+This module is optional and not required. Users can install, configure, and test the project using only the D1 Mini's built-in LED.
 
-#### Linux
+If you want the external red, yellow, and green lamps, disconnect the D1 Mini from USB before connecting the wires, then connect only the traffic-light module to the D1 Mini. Never connect the module's GND pin to 5V or 3V3. After checking the wiring, reconnect USB power and test with the normal `red`, `yellow`, `green`, and `off` commands.
 
-```sh
-mkdir -p ~/esphome
-cp -R firmware/dashboard ~/esphome/
-cp firmware/ai-status-light.config.json ~/esphome/
-cp firmware/ai-status-light.yaml ~/esphome/ai-status-light-linux.yaml
-```
+| Traffic-light board | D1 Mini | ESP8266 GPIO |
+| --- | --- | --- |
+| GND | G/GND | GND |
+| R | D5 | GPIO14 |
+| Y | D6 | GPIO12 |
+| G | D7 | GPIO13 |
 
-You can rename a YAML file if you want a clearer name, but keep the matching JSON configuration and firmware naming consistent.
-
-### 3. Perform the first USB installation
+### 4. Perform the first USB installation
 
 1. Connect the D1 Mini with a USB data cable.
 2. Open <http://localhost:6052/>.
@@ -187,7 +177,7 @@ You can rename a YAML file if you want a clearer name, but keep the matching JSO
 
 The first compile downloads the ESP8266 toolchain and can take a few minutes.
 
-### 4. Connect the D1 Mini to Wi‑Fi
+### 5. Connect the D1 Mini to Wi‑Fi
 
 When the device is blank, it broadcasts a temporary setup network.
 
@@ -209,13 +199,16 @@ Use the starter launcher as the beginner-friendly method:
 - Double-click **Setup macOS.command** in the project root.
 - If macOS blocks it, right-click or Control-click the file and choose **Open**.
 
-The installer:
+The macOS installer has been personally verified. It:
 
 - creates the user-level AI Status Light client directory
 - installs the command in `~/.local/bin`
 - writes the selected active hook to `~/.copilot/hooks/ai-status-light.json`
-- does not require administrator permission
-- asks you to select which profile should be auto-controlled by VS Code when multiple profiles exist
+- syncs the current dashboard CSS and JavaScript to the user ESPHome folder
+- generates complete profile-specific YAML files from the current firmware template using the matching profile config
+- backs up existing YAML before replacing it
+- never overwrites `*.config.json` or `secrets.yaml`
+- requires a fresh ESPHome firmware rebuild and reinstall after the setup completes
 
 The graphical launcher is the recommended path for beginners. If you want the direct script instead, use:
 
@@ -235,7 +228,13 @@ Use the starter launcher as the beginner-friendly method:
 - Double-click **Setup Windows.bat** in the project root.
 - No “Run as administrator” step is required.
 
-The installer modifies only the current user environment and does not require elevated privileges.
+The Windows installer is implemented in this repository and documented here, but it has not yet been personally verified by the maintainer. It modifies only the current user environment and does not require elevated privileges, and it:
+
+- syncs the current dashboard CSS and JavaScript into the user ESPHome folder
+- generates complete profile-specific YAML files from the current firmware template using the matching profile config
+- backs up existing YAML before replacing it
+- never overwrites `*.config.json` or `secrets.yaml`
+- requires a fresh ESPHome firmware rebuild and reinstall after the setup completes
 
 If you prefer the direct PowerShell script:
 
@@ -258,6 +257,14 @@ The graphical method is the easiest where desktop execution is supported:
 chmod +x "Setup Linux.sh"
 ./"Setup Linux.sh"
 ```
+
+The Linux installer is implemented in this repository and documented here, but it has not yet been personally verified by the maintainer. It:
+
+- syncs the current dashboard CSS and JavaScript into the user ESPHome folder
+- generates complete profile-specific YAML files from the current firmware template using the matching profile config
+- backs up existing YAML before replacing it
+- never overwrites `*.config.json` or `secrets.yaml`
+- requires a fresh ESPHome firmware rebuild and reinstall after the setup completes
 
 The direct script version is also supported:
 
@@ -412,8 +419,9 @@ The local dashboard and VS Code integration do not depend on Home Assistant. Add
 <p align="right"><a href="#readme-top">↑ Back to top</a></p>
 
 ## Test the lights manually
+You can use the buttons in the dashboard to test the status lights and/or turn lights off.
 
-The same manual commands work across macOS, Windows, and Linux:
+Terminal/Powershell commands (work across macOS, Windows, and Linux):
 
 ```sh
 ai-status-light red
@@ -567,6 +575,19 @@ Double-check that:
 ### The wrong light activates
 
 This usually means there are multiple active hook files or the selected profile is incorrect. Keep only the shared hook at `~/.copilot/hooks/ai-status-light.json` and make sure the selected profile matches the device you want.
+
+### ESPHome still shows an old YAML or an old dashboard
+
+This usually means the device was not rebuilt and reinstalled after the installer updated the files in `~/esphome`.
+
+1. Re-run the setup launcher for your OS. It syncs the current dashboard CSS and JavaScript and regenerates the profile-specific YAML from the current firmware template.
+2. Check the generated file in `~/esphome` and confirm it begins with `substitutions: !include <profile>.config.json` and then contains the copied device firmware content below it.
+3. If an older YAML already existed, the installer keeps a backup before replacing it, so you can compare the old file if needed.
+4. Verify that the config JSON and `secrets.yaml` are unchanged and still match your device.
+5. Rebuild and reinstall the ESPHome firmware after the launcher finishes.
+6. Refresh the browser or reload the ESPHome dashboard after the device reconnects.
+
+If the device still serves stale content after a clean rebuild, confirm that the generated dashboard files under `~/esphome/dashboard` are the current files and that the board is not still running an older firmware image.
 
 ### Multiple lights activate together
 

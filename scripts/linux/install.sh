@@ -108,6 +108,52 @@ ensure_path_exports() {
   fi
 }
 
+backup_file_if_exists() {
+  file_path="$1"
+  [ -e "$file_path" ] || return 0
+
+  backup_path="${file_path}.bak.$(date +%Y%m%d-%H%M%S)"
+  cp "$file_path" "$backup_path"
+  printf 'Backed up %s -> %s\n' "$file_path" "$backup_path"
+}
+
+sync_dashboard_assets() {
+  mkdir -p "$ESPHOME_DIR/dashboard"
+  cp "$PROJECT_ROOT/firmware/dashboard/ai-status-light-dashboard.css" "$ESPHOME_DIR/dashboard/ai-status-light-dashboard.css"
+  cp "$PROJECT_ROOT/firmware/dashboard/ai-status-light-dashboard.js" "$ESPHOME_DIR/dashboard/ai-status-light-dashboard.js"
+  printf 'Synced dashboard assets to %s\n' "$ESPHOME_DIR/dashboard"
+}
+
+write_profile_yaml() {
+  profile_name="$1"
+  config_file="$ESPHOME_DIR/${profile_name}.config.json"
+  yaml_file="$ESPHOME_DIR/${profile_name}.yaml"
+
+  [ -f "$config_file" ] || return 0
+
+  backup_file_if_exists "$yaml_file"
+
+  cp "$PROJECT_ROOT/firmware/ai-status-light.yaml" "$yaml_file"
+  awk -v profile_name="$profile_name" '
+    BEGIN { replaced = 0 }
+    {
+      if (!replaced && $0 ~ /^substitutions:/) {
+        print "substitutions: !include " profile_name ".config.json"
+        replaced = 1
+        next
+      }
+      print
+    }
+    END {
+      if (!replaced) {
+        print "substitutions: !include " profile_name ".config.json"
+      }
+    }
+  ' "$yaml_file" > "$yaml_file.tmp" && mv "$yaml_file.tmp" "$yaml_file"
+
+  printf 'Wrote %s for %s\n' "$yaml_file" "$config_file"
+}
+
 choose_auto_profile() {
   selected_profile="${AI_STATUS_LIGHT_AUTO_PROFILE:-}"
   if [ -z "$selected_profile" ] && [ -f "$SELECTED_PROFILE_FILE" ]; then
@@ -142,6 +188,7 @@ chmod +x "$CLIENT_DIR/set-light.sh" "$CLIENT_DIR/ai-status-light"
 ln -sf "$CLIENT_DIR/ai-status-light" "$BIN_DIR/ai-status-light"
 
 ensure_path_exports
+sync_dashboard_assets
 
 PROFILE_FILES="$(find "$ESPHOME_DIR" -maxdepth 1 -type f -name 'ai-status-light*.config.json' 2>/dev/null | sort)"
 PROFILE_NAMES=""
@@ -155,6 +202,16 @@ $base_name"
   fi
 done
 PROFILE_NAMES=$(printf '%s\n' "$PROFILE_NAMES" | sed '/^$/d' | sort | tr '\n' ' ')
+
+for config_file in $PROFILE_FILES; do
+  [ -e "$config_file" ] || continue
+  base_name=$(basename "$config_file" .config.json)
+  write_profile_yaml "$base_name"
+done
+
+if [ -f "$GENERIC_CONFIG_FILE" ]; then
+  write_profile_yaml "ai-status-light"
+fi
 
 if [ -n "$PROFILE_NAMES" ] && [ -t 0 ] && [ -z "${AI_STATUS_LIGHT_AUTO_PROFILE:-}" ] && [ ! -f "$SELECTED_PROFILE_FILE" ]; then
   PROFILE_LIST=$(printf '%s\n' "$PROFILE_NAMES" | sed '/^$/d' | sort)
@@ -211,3 +268,4 @@ printf 'Installed command names: %s\n' "$(printf '%s\n' "$PROFILE_NAMES ai-statu
 printf 'VS Code hook: %s\n' "$AUTO_HOOK_FILE"
 printf 'Diagnostic command: ai-status-light doctor\n'
 printf 'Open a new Terminal window before using the installed AI Status Light commands.\n'
+printf '\nESPHome firmware must now be rebuilt and reinstalled with the updated YAML and dashboard assets in %s.\n' "$ESPHOME_DIR"

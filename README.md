@@ -32,11 +32,13 @@ AI Status Light turns a D1 Mini ESP8266 with a three-color traffic-light module 
 ## First-time setup overview
 
 1. Install ESPHome Device Builder.
-2. Add the project files to `~/esphome`.
-3. Flash the D1 Mini over USB.
+2. Run the OS setup launcher for your platform.
+3. Flash the D1 Mini over USB with the updated firmware.
 4. Connect it to your 2.4 GHz Wi‑Fi.
-5. Run the OS setup launcher and select the profile.
+5. Let the launcher sync the current dashboard files and generate the profile-specific YAML from the current firmware template.
 6. Test the light manually and then with Copilot.
+
+The setup launchers now handle the user ESPHome folder updates for you: they sync the current dashboard CSS and JavaScript, generate complete profile YAML files using the matching profile config, keep backups of older YAML files, and never overwrite `*.config.json` or `secrets.yaml`. After the installer runs, you must rebuild and reinstall the ESPHome firmware for the updated YAML and dashboard to take effect.
 
 ## Root setup launcher names
 
@@ -44,14 +46,41 @@ AI Status Light turns a D1 Mini ESP8266 with a three-color traffic-light module 
 - `Setup Windows.bat`
 - `Setup Linux.sh`
 
-## Manual test commands
+## Connect an external traffic-light module
+
+This external traffic-light board is optional and not required. You can install, configure, and test the project using only the D1 Mini's built-in LED.
+
+| Traffic-light board | D1 Mini | ESP8266 GPIO |
+| --- | --- | --- |
+| GND | G/GND | GND |
+| R | D5 | GPIO14 |
+| Y | D6 | GPIO12 |
+| G | D7 | GPIO13 |
+
+## Test the lights manually
+You can use the buttons in the dashboard to test the status lights and/or turn lights off.
+
+Terminal/Powershell commands (work across macOS, Windows, and Linux):
 
 ```sh
 ai-status-light red
-aio-status-light yellow
+ai-status-light yellow
 ai-status-light green
 ai-status-light off
 ```
+
+## Installer behavior
+
+Each setup launcher:
+
+- syncs the current dashboard CSS and JavaScript into the user ESPHome folder
+- generates complete profile-specific YAML files from the current firmware template
+- uses the matching profile config in each generated YAML file
+- backs up an existing YAML before replacing it
+- never overwrites `*.config.json` or `secrets.yaml`
+- requires a fresh ESPHome rebuild and reinstall after installation
+
+If ESPHome still shows an old YAML or an old dashboard, rerun the setup launcher, then rebuild and reinstall the firmware before testing again.
 
 ## More details
 
