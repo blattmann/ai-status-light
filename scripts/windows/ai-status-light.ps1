@@ -103,7 +103,7 @@ function Invoke-Doctor {
         }
     } else {
         Write-Fail "Configuration file is missing: $configFile"
-        Write-Host "Expected configuration path for $scriptName: $configFile"
+        Write-Host "Expected configuration path for ${scriptName}: $configFile"
     }
 
     $primaryHost = if ($config) { [string]$config.hostname } else { "" }

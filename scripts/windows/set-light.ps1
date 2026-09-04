@@ -33,52 +33,25 @@ $primaryHost = if ($HostName) { $HostName } else { $config.hostname }
 $fallbackHost = $config.fallback_ip
 
 $buttonNames = @{
-    red    = "Needs%20You%20-%20Red"
-    yellow = "Working%20-%20Yellow"
-    green  = "Done%20-%20Green"
-    off    = "Off"
+    red    = "/button/Needs%20You%20-%20Red/press"
+    yellow = "/button/Working%20-%20Yellow/press"
+    green  = "/button/Done%20-%20Green/press"
+    off    = "/button/Off/press"
 }
 
-$encodedButton = $buttonNames[$State]
-
-function Resolve-HostAddress([string]$TargetHost) {
-    if (-not $TargetHost) { return $null }
-    if ($TargetHost -match '^\d+\.\d+\.\d+\.\d+$') { return $TargetHost }
-    try {
-        $resolved = [System.Net.Dns]::GetHostAddresses($TargetHost) |
-            Where-Object { $_.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork } |
-            Select-Object -First 1
-        if ($resolved) { return $resolved.ToString() }
-    } catch {}
-    return $null
-}
-
-function Send-Status([string]$TargetHost, [string]$ResolvedAddress) {
-    try {
-        $requestUri = if ($ResolvedAddress) { [System.Uri]::new("http://$ResolvedAddress/button/$encodedButton/press") } else { [System.Uri]::new("http://$TargetHost/button/$encodedButton/press") }
-        $request = [System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::Post, $requestUri)
-        if ($TargetHost -and $TargetHost -notmatch '^\d+\.\d+\.\d+\.\d+$') {
-            $request.Headers.Host = $TargetHost
-        }
-        $client = [System.Net.Http.HttpClient]::new()
-        $client.Timeout = [TimeSpan]::FromSeconds(2)
-        $response = $client.SendAsync($request).GetAwaiter().GetResult()
-        return $response.IsSuccessStatusCode
-    } catch {
-        return $false
-    }
-}
+$endpoint = $buttonNames[$State]
 
 $attemptedTargets = @()
 function Try-Target([string]$TargetHost) {
-    $resolvedAddress = Resolve-HostAddress $TargetHost
-    if ($resolvedAddress) {
-        $targetDescription = "$TargetHost (resolved $resolvedAddress)"
-    } else {
-        $targetDescription = $TargetHost
+    if (-not $TargetHost) { return $false }
+    $script:attemptedTargets += $TargetHost
+    $uri = "http://$TargetHost$endpoint"
+    try {
+        Invoke-WebRequest -UseBasicParsing -Method Post -Uri $uri -TimeoutSec 5 -ErrorAction Stop | Out-Null
+        return $true
+    } catch {
+        return $false
     }
-    $script:attemptedTargets += $targetDescription
-    return (Send-Status $TargetHost $resolvedAddress)
 }
 
 if (Try-Target $primaryHost) { exit 0 }

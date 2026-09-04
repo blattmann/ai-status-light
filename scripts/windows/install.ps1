@@ -111,27 +111,26 @@ function Write-AutoHook([string]$SelectedProfile) {
         $selectedConfig = "$esphomeDir\$SelectedProfile.config.json"
     }
 
-    $hookJson = @"
-{
-  "hooks": {
-    "UserPromptSubmit": [
-      {
-        "type": "command",
-        "windows": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"$env:USERPROFILE\\.ai-status-light\\ai-status-light.ps1\" yellow -ConfigFile \"$selectedConfig\"",
-        "timeout": 5
-      }
-    ],
-    "Stop": [
-      {
-        "type": "command",
-        "windows": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"$env:USERPROFILE\\.ai-status-light\\ai-status-light.ps1\" green -ConfigFile \"$selectedConfig\"",
-        "timeout": 5
-      }
-    ]
-  }
-}
-"@
-    $hookJson | Set-Content -Path $autoHookFile -Encoding UTF8
+    $hookObject = [ordered]@{
+        hooks = [ordered]@{
+            UserPromptSubmit = @(
+                [ordered]@{
+                    type = "command"
+                    windows = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$env:USERPROFILE\.ai-status-light\ai-status-light.ps1`" yellow -ConfigFile `"$selectedConfig`""
+                    timeout = 12
+                }
+            )
+            Stop = @(
+                [ordered]@{
+                    type = "command"
+                    windows = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$env:USERPROFILE\.ai-status-light\ai-status-light.ps1`" green -ConfigFile `"$selectedConfig`""
+                    timeout = 12
+                }
+            )
+        }
+    }
+
+    $hookObject | ConvertTo-Json -Depth 10 | Set-Content -Path $autoHookFile -Encoding UTF8
 }
 
 function Sync-DashboardAssets {
