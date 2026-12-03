@@ -38,21 +38,14 @@ The light changes automatically when Copilot starts or finishes a turn. A local 
 
 ## Quick start
 
-This is the shortest path from a blank project to a working light:
-
-1. Download or clone this repository and keep the project folder intact.
-2. Flash the D1 Mini once over USB with ESPHome Device Builder.
-3. Connect the D1 Mini to your 2.4 GHz Wi‑Fi network through its temporary setup network.
-4. Create or edit your JSON configuration in `~/esphome`.
-5. Run the setup file for your operating system:
-   - macOS: `Setup macOS.command`
-   - Windows: `Setup Windows.bat`
-   - Linux: `Setup Linux.sh`
-6. Select the profile that the VS Code hook should control automatically. Setup looks up that profile’s hostname, checks TCP port 80 and HTTP, and saves the responding IPv4 address as the fallback.
-7. Test the light with a manual command and then with Copilot.
-8. Restart VS Code and submit a prompt to confirm the hook is firing.
-
-The detailed steps are below in the sections that match each step.
+1. Install [ESPHome Device Builder](#1-install-esphome-device-builder).
+2. Download and run the standard AI Status Light installer for your operating system. See [macOS](#install-on-macos), [Windows](#install-on-windows), or [Linux](#install-on-linux) for package and source options.
+3. Use the generated ESPHome configuration to [flash the D1 Mini over USB](#4-perform-the-first-usb-installation).
+4. [Connect the light to your 2.4 GHz Wi-Fi network](#5-connect-the-d1-mini-to-wifi).
+5. Open a new terminal, save the fallback IP, and check the installation.
+   - macOS and Linux: run `ai-status-light refresh-ip`, then `ai-status-light doctor`.
+   - Windows: run `ai-status-light.cmd refresh-ip`, then `ai-status-light.cmd doctor`.
+6. [Enable the VS Code hook](#connect-vs-code-copilot), reload VS Code, and submit a prompt to verify the light changes.
 
 <p align="right"><a href="#readme-top">↑ Back to top</a></p>
 
@@ -107,10 +100,10 @@ You can complete the software setup before connecting the external traffic-light
 The complete first-time setup has five main steps:
 
 1. Install ESPHome Device Builder.
-2. Copy the project files into `~/esphome`.
+2. Run the AI Status Light installer for your operating system to prepare the ESPHome files.
 3. Install the firmware once over USB.
 4. Connect the D1 Mini to Wi‑Fi.
-5. Run the setup file for your operating system and enable the VS Code hook.
+5. Refresh the fallback IP and enable the VS Code hook.
 
 ### 1. Install ESPHome Device Builder
 
@@ -145,13 +138,11 @@ If the serial port is missing on Linux, add your user to `dialout` and log out/i
 sudo usermod -a -G dialout "$USER"
 ```
 
-### 2. Put the project into the ESPHome configuration folder
+### 2. Prepare the ESPHome configuration
 
-ESPHome looks in `~/esphome` by default. The setup launchers handle this step for you: they sync the current dashboard CSS and JavaScript into the user ESPHome folder and generate complete profile-specific YAML files from the current firmware template. Returning users should rerun the OS setup launcher instead of copying dashboard assets manually.
+Run the installer for [macOS](#install-on-macos), [Windows](#install-on-windows), or [Linux](#install-on-linux). Setup copies the dashboard assets to `~/esphome`, generates the profile YAML from the firmware template, and backs up any existing generated YAML. It keeps your Wi-Fi secrets and existing profile settings, with the option to refresh the selected profile’s fallback IP when the light responds.
 
-The current dashboard files, profile YAML files, and config JSON files are kept in the user `~/esphome` folder, while the installer preserves any existing `*.config.json` and `secrets.yaml` files without overwriting them. If you already have a profile or custom secrets file, the launcher leaves it alone and only updates the generated YAML wrappers and dashboard assets that are safe to sync.
-
-After the launcher completes, rebuild and reinstall the ESPHome firmware so the device picks up the updated YAML and dashboard files.
+Use the generated YAML in ESPHome Device Builder when flashing a new board or applying firmware and dashboard updates.
 
 ### 3. Connect an external traffic-light module
 
@@ -195,86 +186,74 @@ The ESP8266 supports 2.4 GHz Wi‑Fi only. Guest-network isolation can block the
 
 ## Install on macOS
 
-Use the starter launcher as the beginner-friendly method:
+### Standard macOS setup
 
-- Double-click **Setup macOS.command** in the project root.
-- If macOS blocks it, right-click or Control-click the file and choose **Open**.
+1. Download the macOS DMG from [Installer downloads](../installers/README.md).
+2. Open the disk image and double-click **AI Status Light Setup**. Setup runs under your account and opens Terminal.
+3. If Python 3 is missing, choose the **Python.org installer** (default) or **Homebrew** (advanced). The Python.org option opens the download page. Reopen setup after installing Python.
+4. Open a new Terminal window and run `ai-status-light doctor`.
 
-The macOS installer has been personally verified. It:
+The DMG supports macOS 11 and later on Intel and Apple silicon. The current app is ad hoc signed, so macOS security settings may restrict it. See the [build and signing guide](../packaging/README.md).
 
-- creates the user-level AI Status Light client directory
-- installs the command in `~/.local/bin`
-- writes the selected active hook to `~/.copilot/hooks/ai-status-light.json`
-- syncs the current dashboard CSS and JavaScript to the user ESPHome folder
-- generates complete profile-specific YAML files from the current firmware template using the matching profile config
-- backs up existing YAML before replacing it
-- never overwrites `*.config.json` or `secrets.yaml`
-- requires a fresh ESPHome firmware rebuild and reinstall after the setup completes
+### Advanced macOS setup
 
-The graphical launcher is the recommended path for beginners. If you want the direct script instead, use:
+From a checkout or the extracted source archive, open Terminal in the project root and run:
 
 ```sh
-chmod +x scripts/mac/install.sh
-./scripts/mac/install.sh
+sh "./Setup macOS.command"
 ```
 
-Open a new Terminal window after installation so the new commands appear in your `PATH`.
+From the same folder, you can also double-click **Setup macOS.command**.
 
 <p align="right"><a href="#readme-top">↑ Back to top</a></p>
 
 ## Install on Windows
 
-Use the starter launcher as the beginner-friendly method:
+### Standard Windows setup
 
-- Double-click **Setup Windows.bat** in the project root.
-- No “Run as administrator” step is required.
+1. Download the Windows EXE from [Installer downloads](../installers/README.md).
+2. Open the EXE and follow the setup wizard. It runs under your account and requests no administrator privileges.
+3. Open a new PowerShell window and run `ai-status-light.cmd doctor`.
 
-The Windows installer is implemented in this repository and documented here, but it has not yet been personally verified by the maintainer. It modifies only the current user environment and does not require elevated privileges, and it:
+The Windows installer uses Windows PowerShell and does not require Python. The EXE is unsigned, so SmartScreen or work PC policies may restrict it. See the [build and signing guide](../packaging/README.md).
 
-- syncs the current dashboard CSS and JavaScript into the user ESPHome folder
-- generates complete profile-specific YAML files from the current firmware template using the matching profile config
-- backs up existing YAML before replacing it
-- never overwrites `*.config.json` or `secrets.yaml`
-- requires a fresh ESPHome firmware rebuild and reinstall after the setup completes
+### Advanced Windows setup
 
-If you prefer the direct PowerShell script:
+From a checkout or the extracted source archive, open PowerShell in the project root and run:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\windows\install.ps1
+& ".\Setup Windows.bat"
 ```
 
-Open a new PowerShell window after the install so the commands are available.
+You can also double-click **Setup Windows.bat**. Open a new PowerShell window after setup to load the updated `PATH`.
 
 <p align="right"><a href="#readme-top">↑ Back to top</a></p>
 
 ## Install on Linux
 
-The graphical method is the easiest where desktop execution is supported:
+### Standard Linux setup for Debian and Ubuntu
 
-- Run **Setup Linux.sh** from the project root.
-- If your desktop does not allow that, open a terminal in the project root and run:
+1. Download the Debian package from [Installer downloads](../installers/README.md).
+2. Open the package with your package manager. You can also use APT from the download folder:
 
-```sh
-chmod +x "Setup Linux.sh"
-./"Setup Linux.sh"
-```
+   ```sh
+   sudo apt install ./ai-status-light_0.4.0_all.deb
+   ```
 
-The Linux installer is implemented in this repository and documented here, but it has not yet been personally verified by the maintainer. It:
+3. Open **AI Status Light Setup** from the applications menu.
+4. Open a new terminal and run `ai-status-light doctor`.
 
-- syncs the current dashboard CSS and JavaScript into the user ESPHome folder
-- generates complete profile-specific YAML files from the current firmware template using the matching profile config
-- backs up existing YAML before replacing it
-- never overwrites `*.config.json` or `secrets.yaml`
-- requires a fresh ESPHome firmware rebuild and reinstall after the setup completes
+Installing the Debian package requires administrator privileges and lets APT install missing Python and curl dependencies. The setup launcher then configures your own account.
 
-The direct script version is also supported:
+### Advanced Linux setup
+
+Use source setup on other distributions or if you need an admin-free installation. Have Python 3 and curl available, then open a terminal in the project root and run:
 
 ```sh
-chmod +x scripts/linux/install.sh
-./scripts/linux/install.sh
+sh "./Setup Linux.sh"
 ```
 
-If the D1 Mini serial port is not visible, the Linux notes above may be required.
+If the D1 Mini serial port is missing, check the [Linux serial access instructions](#linux).
 
 <p align="right"><a href="#readme-top">↑ Back to top</a></p>
 
@@ -634,9 +613,9 @@ If `ai-status-light.cmd doctor` fails:
 
 To upgrade safely:
 
-1. Download the latest project files or pull the latest repo changes.
+1. Download the latest [installer](../installers/README.md) or update your source checkout.
 2. Keep your existing `~/esphome/*.config.json` files unless you are intentionally replacing them.
-3. Re-run the OS-specific setup file.
+3. Run setup for [macOS](#install-on-macos), [Windows](#install-on-windows), or [Linux](#install-on-linux).
 4. Allow the installer to migrate older hook files if prompted.
 5. Run the diagnostic command:
    - macOS/Linux: `ai-status-light doctor`

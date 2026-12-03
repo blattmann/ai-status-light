@@ -32,15 +32,15 @@ AI Status Light turns a D1 Mini ESP8266 with a three-color traffic-light module 
 ## First-time setup overview
 
 1. Install ESPHome Device Builder.
-2. Run the OS setup launcher for your platform.
+2. Run the [standard installer](installers/README.md) for your platform to prepare the ESPHome files.
 3. Flash the D1 Mini over USB with the updated firmware.
 4. Connect it to your 2.4 GHz Wi‑Fi.
-5. Let the launcher sync the current dashboard files and generate the profile-specific YAML from the current firmware template.
+5. Run `ai-status-light refresh-ip` and `ai-status-light doctor` in a new terminal.
 6. Test the light manually and then with Copilot.
 
 Setup syncs the dashboard files, generates profile YAML, backs up older YAML, and refreshes the selected profile’s fallback IP when the light responds. It preserves the rest of the profile and your Wi-Fi credentials. Rebuild and install the ESPHome firmware to apply YAML or dashboard updates.
 
-## Installers
+## Standard installation
 
 | Platform | Installer | How to start setup |
 | --- | --- | --- |
@@ -48,9 +48,9 @@ Setup syncs the dashboard files, generates profile YAML, backs up older YAML, an
 | macOS 11+ on Intel or Apple silicon | `AI-Status-Light-<version>-macOS.dmg` | Mount the disk image and open **AI Status Light Setup**. |
 | Debian and Ubuntu | `ai-status-light_<version>_all.deb` | Install the package, then open **AI Status Light Setup** from the applications menu. |
 
-[Download the installers](installers/README.md) or see the [installer build guide](packaging/README.md) for package builds and signing. The source launchers also work for other Linux distributions and for setup directly from a checkout.
+[Download the installers](installers/README.md), read the [platform setup instructions](docs/README.md#install-on-macos), or see the [installer build guide](packaging/README.md) for package builds and signing. The source launchers also work for other Linux distributions and for setup directly from a checkout.
 
-### Setup from source
+### Advanced setup from source
 
 - `Setup macOS.command`
 - `Setup Windows.bat`
