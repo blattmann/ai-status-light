@@ -38,9 +38,19 @@ AI Status Light turns a D1 Mini ESP8266 with a three-color traffic-light module 
 5. Let the launcher sync the current dashboard files and generate the profile-specific YAML from the current firmware template.
 6. Test the light manually and then with Copilot.
 
-The setup launchers now handle the user ESPHome folder updates for you: they sync the current dashboard CSS and JavaScript, generate complete profile YAML files using the matching profile config, keep backups of older YAML files, and never overwrite `*.config.json` or `secrets.yaml`. After the installer runs, you must rebuild and reinstall the ESPHome firmware for the updated YAML and dashboard to take effect.
+Setup syncs the dashboard files, generates profile YAML, backs up older YAML, and refreshes the selected profile’s fallback IP when the light responds. It preserves the rest of the profile and your Wi-Fi credentials. Rebuild and install the ESPHome firmware to apply YAML or dashboard updates.
 
-## Root setup launcher names
+## Installers
+
+| Platform | Installer | How to start setup |
+| --- | --- | --- |
+| Windows | `AI-Status-Light-<version>-Windows.exe` | Open the executable and follow the setup wizard. |
+| macOS 11+ on Intel or Apple silicon | `AI-Status-Light-<version>-macOS.dmg` | Mount the disk image and open **AI Status Light Setup**. |
+| Debian and Ubuntu | `ai-status-light_<version>_all.deb` | Install the package, then open **AI Status Light Setup** from the applications menu. |
+
+[Download the installers](installers/README.md) or see the [installer build guide](packaging/README.md) for package builds and signing. The source launchers also work for other Linux distributions and for setup directly from a checkout.
+
+### Setup from source
 
 - `Setup macOS.command`
 - `Setup Windows.bat`
@@ -77,8 +87,8 @@ Each setup launcher:
 - generates complete profile-specific YAML files from the current firmware template
 - uses the matching profile config in each generated YAML file
 - backs up an existing YAML before replacing it
-- never overwrites `*.config.json` or `secrets.yaml`
-- requires a fresh ESPHome rebuild and reinstall after installation
+- preserves profile settings and `secrets.yaml` while refreshing the selected profile’s verified fallback IP
+- prepares ESPHome files for first-time flashing or firmware updates
 
 If ESPHome still shows an old YAML or an old dashboard, rerun the setup launcher, then rebuild and reinstall the firmware before testing again.
 
