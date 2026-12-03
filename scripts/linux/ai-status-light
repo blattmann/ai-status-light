@@ -3,6 +3,10 @@ set -u
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 CLIENT_DIR="$HOME/.ai-status-light"
+NETWORK_SCRIPT="$CLIENT_DIR/network.py"
+if [ ! -f "$NETWORK_SCRIPT" ]; then
+  NETWORK_SCRIPT="$SCRIPT_DIR/../unix/network.py"
+fi
 COMMAND="${1:-}"
 SCRIPT_NAME=$(basename "$0")
 SELECTED_PROFILE_FILE="$CLIENT_DIR/selected-profile"
@@ -56,89 +60,21 @@ info() { printf 'INFO  %s\n' "$1"; }
 warn() { printf 'WARN  %s\n' "$1"; }
 fail() { printf 'FAIL  %s\n' "$1"; FAILURES=$((FAILURES + 1)); }
 
-config_value() {
-  python3 - "$CONFIG_FILE" "$1" <<'PY'
-import json
-import sys
-
-try:
-    with open(sys.argv[1], encoding="utf-8") as config_file:
-        print(json.load(config_file).get(sys.argv[2], ""))
-except (OSError, ValueError):
-    print("")
-PY
-}
-
 valid_json() {
   python3 - "$1" <<'PY'
 import json
 import sys
 
 try:
-    with open(sys.argv[1], encoding="utf-8") as input_file:
+    with open(sys.argv[1], encoding="utf-8-sig") as input_file:
         json.load(input_file)
 except (OSError, ValueError):
     raise SystemExit(1)
 PY
 }
 
-http_probe() {
-  TARGET="$1"
-  LABEL="$2"
-  [ -n "$TARGET" ] || return 1
-
-  RESOLVED_IP=""
-  if command -v getent >/dev/null 2>&1; then
-    RESOLVED_IP=$(getent ahostsv4 "$TARGET" 2>/dev/null | awk 'NR==1 {print $1}' || true)
-  fi
-  if [ -z "$RESOLVED_IP" ] && command -v python3 >/dev/null 2>&1; then
-    RESOLVED_IP=$(python3 - "$TARGET" <<'PY'
-import socket, sys
-host = sys.argv[1]
-try:
-    infos = socket.getaddrinfo(host, 80, type=socket.SOCK_STREAM)
-    for info in infos:
-        ip = info[4][0]
-        if ':' not in ip:
-            print(ip)
-            break
-except Exception:
-    pass
-PY
-)
-  fi
-
-  if [ -n "$RESOLVED_IP" ]; then
-    HTTP_CODE=$(curl --silent --location --output /dev/null --write-out '%{http_code}' \
-      --connect-timeout 3 --max-time 8 \
-      --header "Host: $TARGET" \
-      --connect-to "$TARGET:80:$RESOLVED_IP:80" "http://$TARGET/" 2>/dev/null || true)
-  else
-    HTTP_CODE=$(curl --silent --location --output /dev/null --write-out '%{http_code}' \
-      --connect-timeout 3 --max-time 8 \
-      --header "Host: $TARGET" "http://$TARGET/" 2>/dev/null || true)
-  fi
-
-  case "$HTTP_CODE" in
-    2*|3*)
-      pass "$LABEL reachable at http://$TARGET/ using resolved host"
-      ACTIVE_HOST="$TARGET"
-      return 0
-      ;;
-    000)
-      warn "$LABEL did not connect to http://$TARGET/ (DNS/mDNS resolution or HTTP connection failure)"
-      ;;
-    *)
-      warn "$LABEL returned HTTP $HTTP_CODE at http://$TARGET/"
-      ;;
-  esac
-
-  return 1
-}
-
 doctor() {
   FAILURES=0
-  ACTIVE_HOST=""
 
   printf 'AI Status Light doctor\n\n'
   printf 'Profile: %s\n' "$PROFILE_NAME"
@@ -149,62 +85,15 @@ doctor() {
   if [ -f "$CONFIG_FILE" ]; then
     if valid_json "$CONFIG_FILE"; then
       pass "Configuration is valid JSON: $CONFIG_FILE"
+      if ! python3 "$NETWORK_SCRIPT" doctor "$CONFIG_FILE" "$SCRIPT_NAME"; then
+        FAILURES=$((FAILURES + 1))
+      fi
     else
       fail "Configuration is not valid JSON: $CONFIG_FILE"
     fi
   else
     fail "Configuration file is missing: $CONFIG_FILE"
     printf 'Expected configuration path for %s: %s\n' "$SCRIPT_NAME" "$CONFIG_FILE" >&2
-  fi
-
-  PRIMARY_HOST=$(config_value hostname)
-  FALLBACK_HOST=$(config_value fallback_ip)
-  [ -n "$PRIMARY_HOST" ] && pass "Configured hostname: $PRIMARY_HOST" || fail "hostname is missing from the configuration"
-  if [ -n "$FALLBACK_HOST" ]; then
-    pass "Configured fallback IP: $FALLBACK_HOST"
-  else
-    warn "No fallback_ip is configured"
-  fi
-
-  if [ -n "$PRIMARY_HOST" ] && (getent hosts "$PRIMARY_HOST" >/dev/null 2>&1 || python3 - "$PRIMARY_HOST" <<'PY'
-import socket, sys
-try:
-    socket.getaddrinfo(sys.argv[1], 80, type=socket.SOCK_STREAM)
-    raise SystemExit(0)
-except Exception:
-    raise SystemExit(1)
-PY
-); then
-    pass "Hostname resolves: $PRIMARY_HOST"
-  elif [ -n "$PRIMARY_HOST" ]; then
-    warn "Hostname does not currently resolve: $PRIMARY_HOST"
-  fi
-
-  if ! http_probe "$PRIMARY_HOST" "Primary host"; then
-    if [ -n "$FALLBACK_HOST" ] && [ "$FALLBACK_HOST" != "$PRIMARY_HOST" ]; then
-      http_probe "$FALLBACK_HOST" "Fallback IP" || fail "The dashboard is not reachable through the hostname or fallback IP"
-    else
-      fail "The dashboard is not reachable through the hostname or configured fallback IP"
-    fi
-  fi
-
-  if [ -n "$ACTIVE_HOST" ]; then
-    STATUS_URL="http://$ACTIVE_HOST/text_sensor/current_status"
-    STATUS=$(curl --silent --location --connect-timeout 3 --max-time 8 \
-      --header "Host: $ACTIVE_HOST" \
-      --write-out '%{http_code}' \
-      --output /tmp/ai-status-light-current-status.out \
-      "$STATUS_URL" 2>/dev/null || true)
-    if [ -n "$STATUS" ] && printf '%s' "$STATUS" | grep -qE '^(200|204)$'; then
-      STATUS_VALUE=$(tr -d '\r\n' </tmp/ai-status-light-current-status.out 2>/dev/null || true)
-      if [ -n "$STATUS_VALUE" ]; then
-        pass "Current status endpoint responded: $STATUS_URL [HTTP $STATUS, state=$STATUS_VALUE]"
-      else
-        pass "Current status endpoint responded: $STATUS_URL [HTTP $STATUS]"
-      fi
-    else
-      info "Dashboard is reachable; current status is not available at $STATUS_URL"
-    fi
   fi
 
   if [ -x "$CLIENT_DIR/set-light.sh" ]; then
@@ -273,12 +162,15 @@ case "$COMMAND" in
   doctor)
     doctor
     ;;
+  refresh-ip)
+    exec python3 "$NETWORK_SCRIPT" refresh-ip "$CONFIG_FILE" "$SCRIPT_NAME"
+    ;;
   red|yellow|green|off|needs-you|waiting|working|running|done|finished)
     export AI_LIGHT_CONFIG="$CONFIG_FILE"
     exec "$CLIENT_DIR/set-light.sh" "$COMMAND"
     ;;
   *)
-    printf 'Usage: %s <doctor|red|yellow|green|off>\n' "$SCRIPT_NAME" >&2
+    printf 'Usage: %s <doctor|refresh-ip|red|yellow|green|off>\n' "$SCRIPT_NAME" >&2
     exit 2
     ;;
 esac

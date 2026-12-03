@@ -35,13 +35,9 @@ if [[ "$url" == *"ai-light-mac.local"* ]]; then
   exit 28
 fi
 
-if [[ "$url" == *"192.168.0.105/button/needs_you_-_red/press"* ]]; then
-  echo "HTTP 200"
-  exit 0
-fi
-
-if [[ "$url" == *"192.168.0.105"* ]]; then
-  echo "HTTP 200"
+if [[ "$url" == "http://192.168.0.105/button/Needs%20You%20-%20Red/press" ]]; then
+  printf '%s\n' "$url" > "$HOME/fallback-request"
+  printf '200'
   exit 0
 fi
 
@@ -51,10 +47,16 @@ chmod +x "$TMP_ROOT/bin/curl"
 
 export PATH="$TMP_ROOT/bin:$PATH"
 
-if ! env HOME="$HOME" PATH="$TMP_ROOT/bin:$PATH" AI_LIGHT_CONFIG="$HOME/esphome/ai-status-light.config.json" "$REPO_DIR/scripts/mac/set-light.sh" red >/tmp/ai-status-light-primary-fail.out 2>&1; then
+platform=linux
+if [[ "$(uname -s)" == Darwin ]]; then
+  platform=mac
+fi
+
+if ! AI_LIGHT_CONFIG="$HOME/esphome/ai-status-light.config.json" "$REPO_DIR/scripts/$platform/set-light.sh" red >"$TMP_ROOT/output" 2>&1; then
+  cat "$TMP_ROOT/output"
   echo "expected fallback retry to succeed with normalized endpoint mapping"
   exit 1
 fi
 
-grep -q 'needs_you_-_red' /tmp/ai-status-light-primary-fail.out || true
+grep -Fxq 'http://192.168.0.105/button/Needs%20You%20-%20Red/press' "$HOME/fallback-request"
 printf '%s\n' 'fallback retry regression passed'

@@ -251,6 +251,7 @@ choose_auto_profile() {
 mkdir -p "$CLIENT_DIR" "$BIN_DIR" "$HOOK_DIR" "$ESPHOME_DIR"
 cp "$SCRIPT_DIR/set-light.sh" "$CLIENT_DIR/set-light.sh"
 cp "$SCRIPT_DIR/ai-status-light" "$CLIENT_DIR/ai-status-light"
+cp "$PROJECT_ROOT/scripts/unix/network.py" "$CLIENT_DIR/network.py"
 chmod +x "$CLIENT_DIR/set-light.sh" "$CLIENT_DIR/ai-status-light"
 ln -sf "$CLIENT_DIR/ai-status-light" "$BIN_DIR/ai-status-light"
 
@@ -305,6 +306,7 @@ fi
 
 if [ -z "$PROFILE_FILES" ] && [ ! -f "$GENERIC_CONFIG_FILE" ]; then
   cp "$PROJECT_ROOT/firmware/ai-status-light.config.json" "$GENERIC_CONFIG_FILE"
+  write_profile_yaml "ai-status-light"
 fi
 
 migrate_legacy_hooks
@@ -319,6 +321,12 @@ if [ "$auto_profile" != "ai-status-light" ] && [ -f "$ESPHOME_DIR/${auto_profile
   auto_config="$ESPHOME_DIR/${auto_profile}.config.json"
 fi
 write_selected_hook "$auto_profile" "$auto_config"
+
+if command -v python3 >/dev/null 2>&1; then
+  AI_LIGHT_CONFIG="$auto_config" "$CLIENT_DIR/ai-status-light" refresh-ip || true
+else
+  printf 'WARN  Install Python 3 and run ai-status-light refresh-ip to discover the fallback IP.\n'
+fi
 
 printf 'Detected profiles:\n'
 if [ -n "$PROFILE_FILES" ]; then
@@ -335,5 +343,5 @@ printf 'Installed command names: %s\n' "$(printf '%s\n' "$PROFILE_NAMES ai-statu
 printf 'VS Code hook: %s\n' "$AUTO_HOOK_FILE"
 printf 'Diagnostic command: ai-status-light doctor\n'
 printf 'Open a new Terminal window before using the installed AI Status Light commands.\n'
-printf '\nESPHome firmware must now be rebuilt and reinstalled with the updated YAML and dashboard assets in %s.\n' "$ESPHOME_DIR"
+printf '\nTo apply firmware or dashboard asset changes, rebuild and reinstall the ESPHome firmware from %s.\n' "$ESPHOME_DIR"
 printf 'Installation complete. You can close this window.\n'
