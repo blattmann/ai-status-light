@@ -49,6 +49,19 @@ build_macos() {
     exit 1
   fi
 
+  sign_identity=${MACOS_SIGN_IDENTITY:-}
+  notary_profile=${MACOS_NOTARY_PROFILE:-}
+  if [ -n "$sign_identity" ] || [ -n "$notary_profile" ]; then
+    case "$sign_identity" in
+      "Developer ID Application: "*) ;;
+      *) printf 'Set MACOS_SIGN_IDENTITY to a Developer ID Application identity.\n' >&2; exit 2 ;;
+    esac
+    if [ -z "$notary_profile" ]; then
+      printf 'Set MACOS_NOTARY_PROFILE to a notarytool Keychain profile.\n' >&2
+      exit 2
+    fi
+  fi
+
   app="$WORK/disk/AI Status Light Setup.app"
   mkdir -p "$app/Contents/MacOS"
   stage_payload "$app/Contents/Resources" mac
@@ -78,14 +91,31 @@ build_macos() {
 </plist>
 PLIST
   plutil -lint "$app/Contents/Info.plist"
-  codesign --force --sign - "$app"
+  if [ -n "$sign_identity" ]; then
+    codesign --force --options runtime --timestamp --sign "$sign_identity" "$app"
+  else
+    codesign --force --sign - "$app"
+  fi
   codesign --verify --strict "$app"
 
   name="AI-Status-Light-$VERSION-macOS.dmg"
   hdiutil create -fs HFS+ -format UDZO -volname "AI Status Light Setup" \
     -srcfolder "$WORK/disk" "$WORK/$name"
-  hdiutil verify "$WORK/$name"
-  mv "$WORK/$name" "$OUTPUT/$name"
+  image="$WORK/$name"
+  if [ -n "$sign_identity" ]; then
+    codesign --timestamp --sign "$sign_identity" "$image"
+    codesign --verify "$image"
+    xcrun notarytool submit "$image" --keychain-profile "$notary_profile" --wait \
+      --output-format json > "$WORK/notarization.json"
+    if [ "$(plutil -extract status raw -o - "$WORK/notarization.json")" != Accepted ]; then
+      cat "$WORK/notarization.json" >&2
+      exit 1
+    fi
+    xcrun stapler staple "$image"
+    xcrun stapler validate "$image"
+  fi
+  hdiutil verify "$image"
+  mv "$image" "$OUTPUT/$name"
 }
 
 build_linux() {

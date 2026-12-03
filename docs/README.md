@@ -193,7 +193,7 @@ The ESP8266 supports 2.4 GHz Wi‑Fi only. Guest-network isolation can block the
 3. If Python 3 is missing, choose the **Python.org installer** (default) or **Homebrew** (advanced). The Python.org option opens the download page. Reopen setup after installing Python.
 4. Open a new Terminal window and run `ai-status-light doctor`.
 
-The DMG supports macOS 11 and later on Intel and Apple silicon. The current app is ad hoc signed, so macOS security settings may restrict it. See the [build and signing guide](../packaging/README.md).
+The DMG supports macOS 11 and later on Intel and Apple silicon. The current DMG is a preview build. If Gatekeeper blocks the downloaded app, use [Advanced macOS setup](#advanced-macos-setup). A public double-click installer requires [Developer ID signing and notarization](../packaging/README.md#macos-release-builds).
 
 ### Advanced macOS setup
 
