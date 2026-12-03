@@ -3,6 +3,7 @@ set -eu
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 PROJECT_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/../.." && pwd)
+sh "$PROJECT_ROOT/scripts/unix/check-dependencies.sh" mac
 CLIENT_DIR="$HOME/.ai-status-light"
 BIN_DIR="$HOME/.local/bin"
 HOOK_DIR="$HOME/.copilot/hooks"
@@ -322,11 +323,7 @@ if [ "$auto_profile" != "ai-status-light" ] && [ -f "$ESPHOME_DIR/${auto_profile
 fi
 write_selected_hook "$auto_profile" "$auto_config"
 
-if command -v python3 >/dev/null 2>&1; then
-  AI_LIGHT_CONFIG="$auto_config" "$CLIENT_DIR/ai-status-light" refresh-ip || true
-else
-  printf 'WARN  Install Python 3 and run ai-status-light refresh-ip to discover the fallback IP.\n'
-fi
+AI_LIGHT_CONFIG="$auto_config" "$CLIENT_DIR/ai-status-light" refresh-ip || true
 
 printf 'Detected profiles:\n'
 if [ -n "$PROFILE_FILES" ]; then

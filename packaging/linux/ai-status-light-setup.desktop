@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=AI Status Light Setup
+Comment=Set up the Copilot status light for your account
+Exec=/usr/bin/ai-status-light-setup
+Icon=preferences-system
+Terminal=true
+Categories=Utility;

@@ -1,0 +1,16 @@
+#!/bin/sh
+SETUP_ROOT=$(CDPATH= cd -- "$(dirname -- "$(readlink -f -- "$0")")" && pwd) || exit 1
+
+if [ "$(id -u)" -eq 0 ]; then
+  printf 'Open AI Status Light Setup from your normal user account.\n' >&2
+  result=1
+else
+  "$SETUP_ROOT/scripts/linux/install.sh"
+  result=$?
+fi
+
+if [ -t 0 ]; then
+  printf '\nPress Enter to close setup. '
+  IFS= read -r unused
+fi
+exit "$result"
