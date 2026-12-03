@@ -64,6 +64,7 @@ build_macos() {
 
   app="$WORK/disk/AI Status Light Setup.app"
   mkdir -p "$app/Contents/MacOS"
+  ln -s /Applications "$WORK/disk/Applications"
   stage_payload "$app/Contents/Resources" mac
   install -m 755 "$PACKAGING_DIR/macos/setup.command" "$app/Contents/Resources/Setup AI Status Light.command"
   for architecture in arm64 x86_64; do
@@ -98,7 +99,11 @@ PLIST
   fi
   codesign --verify --strict "$app"
 
-  name="AI-Status-Light-$VERSION-macOS.dmg"
+  if [ -n "$sign_identity" ]; then
+    name="AI-Status-Light-$VERSION-macOS.dmg"
+  else
+    name="AI-Status-Light-$VERSION-macOS-preview.dmg"
+  fi
   hdiutil create -fs HFS+ -format UDZO -volname "AI Status Light Setup" \
     -srcfolder "$WORK/disk" "$WORK/$name"
   image="$WORK/$name"
@@ -115,6 +120,15 @@ PLIST
     xcrun stapler validate "$image"
   fi
   hdiutil verify "$image"
+  mount_dir="$WORK/mounted"
+  mkdir "$mount_dir"
+  (
+    hdiutil attach -readonly -nobrowse -mountpoint "$mount_dir" "$image" >/dev/null
+    trap 'hdiutil detach "$mount_dir" >/dev/null' EXIT
+    test -d "$mount_dir/AI Status Light Setup.app"
+    test "$(readlink "$mount_dir/Applications")" = /Applications
+  )
+  printf 'Verified that the disk image contains the setup app and Applications shortcut.\n'
   mv "$image" "$OUTPUT/$name"
 }
 

@@ -45,7 +45,7 @@ Setup syncs the dashboard files, generates profile YAML, backs up older YAML, an
 | Platform | Installer | How to start setup |
 | --- | --- | --- |
 | Windows | `AI-Status-Light-<version>-Windows.exe` | Open the executable and follow the setup wizard. |
-| macOS 11+ on Intel or Apple silicon | `AI-Status-Light-<version>-macOS.dmg` | Mount the disk image and open **AI Status Light Setup**. |
+| macOS 11+ on Intel or Apple silicon | `AI-Status-Light-<version>-macOS.dmg` | Drag **AI Status Light Setup** into **Applications**, then open it from there. |
 | Debian and Ubuntu | `ai-status-light_<version>_all.deb` | Install the package, then open **AI Status Light Setup** from the applications menu. |
 
 [Download the installers](installers/README.md), read the [platform setup instructions](docs/README.md#install-on-macos), or see the [installer build guide](packaging/README.md) for package builds and signing. The source launchers also work for other Linux distributions and for setup directly from a checkout.
