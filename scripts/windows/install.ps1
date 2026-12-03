@@ -1,6 +1,7 @@
 $ErrorActionPreference = "Stop"
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+. (Join-Path $scriptDir "network.ps1")
 $projectRoot = Resolve-Path "$scriptDir\..\.."
 $clientDir = "$env:USERPROFILE\.ai-status-light"
 $hookDir = "$env:USERPROFILE\.copilot\hooks"
@@ -52,7 +53,7 @@ function Install-ProfileCommand([string]$ProfileName) {
     if (-not $ProfileName) { return }
     $profileCommand = Join-Path $clientDir "$ProfileName.ps1"
     $profileCmd = Join-Path $clientDir "$ProfileName.cmd"
-    if (-not (Test-Path $profileCommand)) { Copy-Item "$scriptDir\ai-status-light.ps1" $profileCommand -Force }
+    Copy-Item "$scriptDir\ai-status-light.ps1" $profileCommand -Force
     if (-not (Test-Path $profileCmd)) { Copy-Item "$scriptDir\ai-status-light.cmd" $profileCmd -Force }
 
     $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
@@ -190,6 +191,7 @@ function Write-ProfileYaml([string]$ProfileName) {
 
 New-Item -ItemType Directory -Force -Path $clientDir, $hookDir, $esphomeDir | Out-Null
 Copy-Item "$scriptDir\set-light.ps1" "$clientDir\set-light.ps1" -Force
+Copy-Item "$scriptDir\network.ps1" "$clientDir\network.ps1" -Force
 Copy-Item "$scriptDir\ai-status-light.ps1" "$clientDir\ai-status-light.ps1" -Force
 Copy-Item "$scriptDir\ai-status-light.cmd" "$clientDir\ai-status-light.cmd" -Force
 Sync-DashboardAssets
@@ -202,7 +204,7 @@ if ($pathEntries -notcontains $clientDir) {
 }
 
 $profileConfigs = @(Get-ChildItem "$esphomeDir\ai-status-light*.config.json" -ErrorAction SilentlyContinue | Sort-Object Name)
-$profileNames = @($profileConfigs | ForEach-Object { $_.BaseName } | Where-Object { $_ -ne "ai-status-light" })
+$profileNames = @($profileConfigs | ForEach-Object { $_.Name -replace '\.config\.json$', '' } | Where-Object { $_ -ne "ai-status-light" })
 foreach ($profileName in $profileNames) {
     Install-ProfileCommand $profileName
     Write-ProfileYaml $profileName
@@ -219,17 +221,20 @@ Move-LegacyHooks
 $selected = Select-AutoProfile $profileNames
 $selected | Set-Content -Path $selectedProfileFile -Encoding UTF8
 Write-AutoHook $selected
+$selectedConfig = Join-Path $esphomeDir "$selected.config.json"
+Update-StatusLightFallback $selectedConfig "ai-status-light" | Out-Null
 
 Write-Host "Detected profiles:"
 if ($profileConfigs.Count -eq 0) {
     Write-Host "  - ai-status-light"
 } else {
-    foreach ($config in $profileConfigs) { Write-Host "  - $($config.BaseName)" }
+    foreach ($config in $profileConfigs) { Write-Host "  - $($config.Name -replace '\.config\.json$', '')" }
 }
 Write-Host "Selected automatic profile: $selected"
-Write-Host "Selected configuration: $(if ($selected -and $selected -ne 'ai-status-light' -and (Test-Path "$esphomeDir\$selected.config.json")) { "$esphomeDir\$selected.config.json" } else { $genericConfigFile })"
-Write-Host "Installed command names: $(($profileNames + @('ai-status-light')) | Sort-Object -Unique | Join-String ' ')"
+Write-Host "Selected configuration: $selectedConfig"
+$commandNames = $profileNames + @("ai-status-light") | Sort-Object -Unique
+Write-Host "Installed command names: $($commandNames -join ' ')"
 Write-Host "VS Code hook: $autoHookFile"
 Write-Host "Diagnostic command: ai-status-light doctor"
 Write-Host "Open a new PowerShell window before using the ai-status-light command."
-Write-Host "ESPHome firmware must now be rebuilt and reinstalled with the updated YAML and dashboard assets in $esphomeDir."
+Write-Host "To apply firmware or dashboard asset changes, rebuild and reinstall the ESPHome firmware from $esphomeDir."

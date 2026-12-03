@@ -27,7 +27,7 @@ if (-not (Test-Path $ConfigFile)) {
     exit 1
 }
 
-$config = Get-Content -Raw $ConfigFile | ConvertFrom-Json
+$config = Get-Content -LiteralPath $ConfigFile -Raw -Encoding UTF8 | ConvertFrom-Json
 
 $primaryHost = if ($HostName) { $HostName } else { $config.hostname }
 $fallbackHost = $config.fallback_ip

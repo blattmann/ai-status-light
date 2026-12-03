@@ -48,7 +48,7 @@ This is the shortest path from a blank project to a working light:
    - macOS: `Setup macOS.command`
    - Windows: `Setup Windows.bat`
    - Linux: `Setup Linux.sh`
-6. Select the profile that the VS Code hook should control automatically.
+6. Select the profile that the VS Code hook should control automatically. Setup looks up that profile’s hostname, checks TCP port 80 and HTTP, and saves the responding IPv4 address as the fallback.
 7. Test the light with a manual command and then with Copilot.
 8. Restart VS Code and submit a prompt to confirm the hook is firing.
 
@@ -308,7 +308,7 @@ Important fields:
 - `fallback_ap_name`: temporary setup network name for first-time connection
 - `fallback_ap_password`: temporary setup password
 - `hostname`: first address the client tries
-- `fallback_ip`: numeric IP fallback if `.local` does not resolve reliably
+- `fallback_ip`: IPv4 fallback for when the hostname is unreachable. Setup refreshes it for the selected profile when the light responds.
 - `page_title` and `dashboard_name`: visible text compiled into the firmware
 
 If you change `hostname` or `fallback_ip`, the client can use the new values without re-flashing the firmware. If you change `device_name`, the setup access point, or dashboard text, you usually need another firmware install.
@@ -586,8 +586,8 @@ ai-status-light.cmd doctor
 The doctor checks:
 
 - whether the configuration file exists and is valid JSON
-- whether `hostname` and `fallback_ip` are set correctly
-- whether the D1 Mini responds over HTTP
+- which IPv4 address the hostname resolves to and whether it differs from the saved fallback
+- whether TCP port 80 is reachable and whether the dashboard responds over HTTP for each configured target
 - whether the local status client is installed
 - whether the VS Code hook file exists and contains valid JSON
 - whether the hook file uses version 1 format
@@ -604,6 +604,8 @@ Results are labeled:
 - `INFO`: helpful detail that is not a failure
 - `WARN`: non-critical or optional condition (e.g., version mismatch)
 - `FAIL`: a real problem that needs attention
+
+If TCP connects but HTTP fails, open the numeric dashboard URL printed by doctor in a browser on the same computer. If the dashboard only opens from a phone on the same Wi-Fi, check the computer's LAN and VPN access.
 
 Copy the full output when asking for help and remove private details before sharing it.
 
@@ -667,7 +669,13 @@ On macOS or Linux, the launcher adds `~/.local/bin` to the shell path. On Window
 
 ### The `.local` hostname does not work
 
-The client automatically retries the numeric fallback IP. Check the router's DHCP list, reserve the D1 Mini's IP, and update `fallback_ip` if needed.
+The client automatically retries the numeric fallback IP. If setup ran while the board was offline or the router changed its IP, run the following once the hostname is reachable again:
+
+```sh
+ai-status-light refresh-ip
+```
+
+For a named profile, use its command, for example `ai-status-light-work refresh-ip`. The command only saves a new address after the dashboard responds. If the hostname still fails to resolve, check the router's DHCP list and enter the light's current IPv4 address in `fallback_ip`. A DHCP reservation keeps that fallback stable.
 
 ### The fallback IP does not work
 
@@ -689,7 +697,7 @@ This usually means the device was not rebuilt and reinstalled after the installe
 1. Re-run the setup launcher for your OS. It syncs the current dashboard CSS and JavaScript and regenerates the profile-specific YAML from the current firmware template.
 2. Check the generated file in `~/esphome` and confirm it begins with `substitutions: !include <profile>.config.json` and then contains the copied device firmware content below it.
 3. If an older YAML already existed, the installer keeps a backup before replacing it, so you can compare the old file if needed.
-4. Verify that the config JSON and `secrets.yaml` are unchanged and still match your device.
+4. Verify that the config JSON and `secrets.yaml` match your device. Setup may have refreshed `fallback_ip` in the selected profile.
 5. Rebuild and reinstall the ESPHome firmware after the launcher finishes.
 6. Refresh the browser or reload the ESPHome dashboard after the device reconnects.
 

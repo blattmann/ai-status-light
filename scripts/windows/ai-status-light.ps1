@@ -4,6 +4,7 @@ param(
 )
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+. (Join-Path $scriptDir "network.ps1")
 $clientDir = "$env:USERPROFILE\.ai-status-light"
 $selectedProfileFile = Join-Path $clientDir "selected-profile"
 $hookDir = "$env:USERPROFILE\.copilot\hooks"
@@ -46,47 +47,7 @@ function Write-Fail([string]$Message) {
     $script:failures++
 }
 
-function Resolve-HostIp([string]$TargetHost) {
-    if (-not $TargetHost) { return $null }
-    try {
-        $resolved = [System.Net.Dns]::GetHostAddresses($TargetHost) | Where-Object { $_.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork } | Select-Object -First 1
-        if ($resolved) { return $resolved.ToString() }
-    } catch {}
-    return $null
-}
-
-function Test-Dashboard([string]$TargetHost, [string]$Label) {
-    if (-not $TargetHost) { return $false }
-    $resolvedIp = Resolve-HostIp $TargetHost
-
-    try {
-        $uri = "http://$TargetHost/"
-        $handler = [System.Net.Http.HttpClientHandler]::new()
-        $handler.AllowAutoRedirect = $true
-        $httpClient = [System.Net.Http.HttpClient]::new($handler)
-        $httpClient.Timeout = [TimeSpan]::FromSeconds(8)
-        if ($resolvedIp) {
-            $requestUri = [System.Uri]::new("http://$resolvedIp/")
-            $request = [System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::Get, $requestUri)
-            $request.Headers.Host = $TargetHost
-            $response = $httpClient.SendAsync($request).GetAwaiter().GetResult()
-        } else {
-            $response = $httpClient.GetAsync($uri).GetAwaiter().GetResult()
-        }
-        if ($response.IsSuccessStatusCode) {
-            Write-Pass "$Label reachable at http://$TargetHost/ using resolved host"
-            $script:activeHost = $TargetHost
-            return $true
-        }
-        Write-Warn "$Label returned HTTP $($response.StatusCode) at http://$TargetHost/"
-    } catch {
-        Write-Warn "$Label did not connect to http://$TargetHost/ (DNS/mDNS resolution or HTTP connection failure)"
-    }
-    return $false
-}
-
 function Invoke-Doctor {
-    $script:activeHost = $null
     Write-Host "AI Status Light doctor`n"
     Write-Host "Profile: $profileName"
     Write-Host "Configuration: $configFile"
@@ -96,7 +57,7 @@ function Invoke-Doctor {
     $config = $null
     if (Test-Path $configFile) {
         try {
-            $config = Get-Content -Raw $configFile | ConvertFrom-Json
+            $config = Get-Content -LiteralPath $configFile -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
             Write-Pass "Configuration is valid JSON: $configFile"
         } catch {
             Write-Fail "Configuration is not valid JSON: $configFile"
@@ -112,37 +73,53 @@ function Invoke-Doctor {
     if ($primaryHost) { Write-Pass "Configured hostname: $primaryHost" } else { Write-Fail "hostname is missing from the configuration" }
     if ($fallbackHost) { Write-Pass "Configured fallback IP: $fallbackHost" } else { Write-Warn "No fallback_ip is configured" }
 
-    if ($primaryHost) {
-        try {
-            [System.Net.Dns]::GetHostAddresses($primaryHost) | Out-Null
-            Write-Pass "Hostname resolves: $primaryHost"
-        } catch {
-            Write-Warn "Hostname does not currently resolve: $primaryHost"
-        }
-    }
+    if ($config) {
+        $primaryIp = Resolve-StatusLightIp $primaryHost
+        $primaryOk = $primaryHost -and (Test-StatusLightNetwork $primaryHost $primaryIp "Configured hostname")
 
-    if (-not (Test-Dashboard $primaryHost "Primary host")) {
-        if ($fallbackHost -and $fallbackHost -ne $primaryHost) {
-            if (-not (Test-Dashboard $fallbackHost "Fallback IP")) {
-                Write-Fail "The dashboard is not reachable through the hostname or fallback IP"
+        $fallbackIp = $null
+        $fallbackOk = $false
+        if ($fallbackHost) {
+            $parsed = $null
+            if ($fallbackHost -match '^(\d{1,3}\.){3}\d{1,3}$' -and
+                [System.Net.IPAddress]::TryParse($fallbackHost, [ref]$parsed) -and
+                $parsed.ToString() -eq $fallbackHost) {
+                $fallbackIp = $fallbackHost
+                $fallbackOk = if ($fallbackIp -eq $primaryHost) { $primaryOk } else {
+                    Test-StatusLightNetwork $fallbackHost $fallbackIp "Fallback IP"
+                }
+            } else {
+                Write-Warn "Configured fallback is not a valid IPv4 address: $fallbackHost"
+            }
+        }
+
+        if ($primaryOk -and $primaryIp -ne $fallbackIp) {
+            $fallbackDisplay = if ($fallbackHost) { $fallbackHost } else { "(none)" }
+            Write-Warn "Hostname responds at $primaryIp. Configured fallback IP: $fallbackDisplay."
+            Write-Info "Run $scriptName refresh-ip to update the fallback in this profile."
+        }
+        if ($primaryOk -or $fallbackOk) {
+            $activeHost = if ($primaryOk) { $primaryHost } else { $fallbackHost }
+            $activeIp = if ($primaryOk) { $primaryIp } else { $fallbackIp }
+            try {
+                $statusCode = Get-StatusLightHttpCode $activeHost $activeIp "/text_sensor/current_status"
+                if ($statusCode -ge 200 -and $statusCode -lt 300) {
+                    Write-Pass "Current status endpoint responded with HTTP $statusCode"
+                } else {
+                    Write-Info "Dashboard is reachable. Current status endpoint returned HTTP $statusCode."
+                }
+            } catch {
+                Write-Info "Dashboard is reachable. Current status is unavailable at http://$activeHost/text_sensor/current_status"
             }
         } else {
-            Write-Fail "The dashboard is not reachable through the hostname or configured fallback IP"
-        }
-    }
-
-    if ($script:activeHost) {
-        $statusUrl = "http://$($script:activeHost)/text_sensor/current_status"
-        try {
-            $statusValue = Invoke-RestMethod -Uri $statusUrl -Method Get -TimeoutSec 8 -MaximumRedirection 5
-            $stateText = if ($null -ne $statusValue) { [string]$statusValue } else { "" }
-            if ($stateText) {
-                Write-Pass "Current status endpoint responded: $statusUrl [state=$stateText]"
-            } else {
-                Write-Pass "Current status endpoint responded: $statusUrl"
+            Write-Fail "The dashboard is not reachable through the hostname or fallback IP"
+            if (-not $primaryIp) {
+                Write-Info "Check the configured hostname and the D1 Mini's IP in your router."
             }
-        } catch {
-            Write-Info "Dashboard is reachable; current status is not available at $statusUrl"
+            foreach ($target in @($primaryHost, $fallbackIp) | Where-Object { $_ } | Select-Object -Unique) {
+                Write-Info "To retest TCP port 80: Test-NetConnection -ComputerName '$target' -Port 80"
+            }
+            Write-Info "Try the dashboard from a phone on the same Wi-Fi. If it opens there, check this computer's LAN or VPN access."
         }
     }
 
@@ -225,12 +202,16 @@ $normalizedCommand = if ($Command) { $Command.ToLowerInvariant() } else { "" }
 
 switch ($normalizedCommand) {
     "doctor" { Invoke-Doctor }
+    "refresh-ip" {
+        if (Update-StatusLightFallback $configFile $scriptName) { exit 0 }
+        exit 1
+    }
     { $_ -in @("red", "yellow", "green", "off") } {
         & "$clientDir\set-light.ps1" $Command -ConfigFile $configFile
         exit $LASTEXITCODE
     }
     default {
-        Write-Host "Usage: $scriptName <doctor|red|yellow|green|off>"
+        Write-Host "Usage: $scriptName <doctor|refresh-ip|red|yellow|green|off>"
         exit 2
     }
 }
