@@ -207,8 +207,17 @@ PY
   if [ -f "$HOOK_FILE" ]; then
     if valid_json "$HOOK_FILE"; then
       pass "VS Code hook is valid JSON: $HOOK_FILE"
-      grep -q 'UserPromptSubmit' "$HOOK_FILE" && pass "UserPromptSubmit hook is present" || fail "UserPromptSubmit hook is missing"
-      grep -q '"Stop"' "$HOOK_FILE" && pass "Stop hook is present" || fail "Stop hook is missing"
+      hook_version=$(grep -o '"version"[[:space:]]*:[[:space:]]*[0-9]' "$HOOK_FILE" | grep -o '[0-9]$' || true)
+      if [ "$hook_version" = "1" ]; then
+        pass "Hook uses version 1 format"
+      else
+        warn "Hook should use version 1 format, found: $hook_version"
+      fi
+      grep -q 'userPromptSubmitted' "$HOOK_FILE" && pass "userPromptSubmitted hook is present" || fail "userPromptSubmitted hook is missing"
+      grep -q '"agentStop"' "$HOOK_FILE" && pass "agentStop hook is present" || fail "agentStop hook is missing"
+      grep -q '"notification"' "$HOOK_FILE" && pass "notification hook is present" || fail "notification hook is missing"
+      grep -q '"postToolUse"' "$HOOK_FILE" && pass "postToolUse hook is present" || fail "postToolUse hook is missing"
+      grep -q '"postToolUseFailure"' "$HOOK_FILE" && pass "postToolUseFailure hook is present" || fail "postToolUseFailure hook is missing"
       if grep -q 'AI_LIGHT_CONFIG' "$HOOK_FILE"; then
         pass "Hook targets the selected AI_LIGHT_CONFIG"
       else

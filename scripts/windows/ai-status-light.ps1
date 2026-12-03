@@ -153,22 +153,39 @@ function Invoke-Doctor {
         try {
             $hook = Get-Content -Raw $hookFile | ConvertFrom-Json
             Write-Pass "VS Code hook is valid JSON: $hookFile"
-            if ($hook.hooks.UserPromptSubmit) { Write-Pass "UserPromptSubmit hook is present" } else { Write-Fail "UserPromptSubmit hook is missing" }
-            if ($hook.hooks.Stop) { Write-Pass "Stop hook is present" } else { Write-Fail "Stop hook is missing" }
+            
+            if ($hook.version -eq 1) { 
+                Write-Pass "Hook uses version 1 format" 
+            } else { 
+                Write-Warn "Hook should use version 1 format, found: $($hook.version)" 
+            }
+            
+            if ($hook.hooks.userPromptSubmitted) { Write-Pass "userPromptSubmitted hook is present" } else { Write-Fail "userPromptSubmitted hook is missing" }
+            if ($hook.hooks.notification) { Write-Pass "notification hook is present" } else { Write-Fail "notification hook is missing" }
+            if ($hook.hooks.postToolUse) { Write-Pass "postToolUse hook is present" } else { Write-Fail "postToolUse hook is missing" }
+            if ($hook.hooks.postToolUseFailure) { Write-Pass "postToolUseFailure hook is present" } else { Write-Fail "postToolUseFailure hook is missing" }
+            if ($hook.hooks.agentStop) { Write-Pass "agentStop hook is present" } else { Write-Fail "agentStop hook is missing" }
 
-            $submitCommand = if ($hook.hooks.UserPromptSubmit[0].windows) { $hook.hooks.UserPromptSubmit[0].windows } else { $hook.hooks.UserPromptSubmit[0].command }
-            $stopCommand = if ($hook.hooks.Stop[0].windows) { $hook.hooks.Stop[0].windows } else { $hook.hooks.Stop[0].command }
-
-            if (($submitCommand -match 'set-light\.ps1') -and ($submitCommand -match '-ConfigFile')) {
-                Write-Pass "UserPromptSubmit hook targets a selected config via -ConfigFile"
+            if ($hook.hooks.notification -and @($hook.hooks.notification).Count -gt 0) {
+                if ($hook.hooks.notification[0].matcher -eq "permission_prompt") {
+                    Write-Pass "notification hook has permission_prompt matcher"
+                } else {
+                    Write-Warn "notification hook should have permission_prompt matcher, found: $($hook.hooks.notification[0].matcher)"
+                }
             } else {
-                Write-Warn "UserPromptSubmit hook does not target a selected config via -ConfigFile"
+                Write-Warn "notification hook is empty; cannot check matcher"
             }
 
-            if (($stopCommand -match 'set-light\.ps1') -and ($stopCommand -match '-ConfigFile')) {
-                Write-Pass "Stop hook targets a selected config via -ConfigFile"
-            } else {
-                Write-Warn "Stop hook does not target a selected config via -ConfigFile"
+            $hookNames = @("userPromptSubmitted", "notification", "postToolUse", "postToolUseFailure", "agentStop")
+            foreach ($hookName in $hookNames) {
+                if ($hook.hooks.$hookName -and @($hook.hooks.$hookName).Count -gt 0) {
+                    $hookCmd = if ($hook.hooks.$hookName[0].windows) { $hook.hooks.$hookName[0].windows } else { $hook.hooks.$hookName[0].command }
+                    if (($hookCmd -match 'set-light\.ps1') -and ($hookCmd -match '-ConfigFile')) {
+                        Write-Pass "$hookName hook targets set-light.ps1 with -ConfigFile"
+                    } else {
+                        Write-Warn "$hookName hook should use set-light.ps1 and -ConfigFile"
+                    }
+                }
             }
         } catch {
             Write-Fail "VS Code hook is not valid JSON: $hookFile"

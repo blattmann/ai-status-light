@@ -1,17 +1,40 @@
 {
+  "version": 1,
   "hooks": {
-    "UserPromptSubmit": [
+    "userPromptSubmitted": [
       {
         "type": "command",
-        "command": "AI_LIGHT_CONFIG=\"$HOME/esphome/ai-status-light.config.json\" \"$HOME/.ai-status-light/set-light.sh\" yellow >/dev/null 2>&1 || true",
-        "timeout": 5
+        "command": "AI_LIGHT_CONFIG=\"$HOME/esphome/ai-status-light.config.json\" \"$HOME/.local/bin/ai-status-light\" yellow >/dev/null 2>&1 || true",
+        "timeoutSec": 12
       }
     ],
-    "Stop": [
+    "notification": [
       {
         "type": "command",
-        "command": "AI_LIGHT_CONFIG=\"$HOME/esphome/ai-status-light.config.json\" \"$HOME/.ai-status-light/set-light.sh\" green >/dev/null 2>&1 || true",
-        "timeout": 5
+        "matcher": "permission_prompt",
+        "command": "AI_LIGHT_CONFIG=\"$HOME/esphome/ai-status-light.config.json\" \"$HOME/.local/bin/ai-status-light\" red >/dev/null 2>&1 || true",
+        "timeoutSec": 12
+      }
+    ],
+    "postToolUse": [
+      {
+        "type": "command",
+        "command": "AI_LIGHT_CONFIG=\"$HOME/esphome/ai-status-light.config.json\" \"$HOME/.local/bin/ai-status-light\" yellow >/dev/null 2>&1 || true",
+        "timeoutSec": 12
+      }
+    ],
+    "postToolUseFailure": [
+      {
+        "type": "command",
+        "command": "AI_LIGHT_CONFIG=\"$HOME/esphome/ai-status-light.config.json\" \"$HOME/.local/bin/ai-status-light\" yellow >/dev/null 2>&1 || true",
+        "timeoutSec": 12
+      }
+    ],
+    "agentStop": [
+      {
+        "type": "command",
+        "command": "AI_LIGHT_CONFIG=\"$HOME/esphome/ai-status-light.config.json\" \"$HOME/.local/bin/ai-status-light\" green >/dev/null 2>&1 || true",
+        "timeoutSec": 12
       }
     ]
   }

@@ -1,17 +1,40 @@
 {
+  "version": 1,
   "hooks": {
-    "UserPromptSubmit": [
+    "userPromptSubmitted": [
       {
         "type": "command",
         "windows": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"$env:USERPROFILE\\.ai-status-light\\set-light.ps1\" yellow -ConfigFile \"$env:USERPROFILE\\esphome\\ai-status-light.config.json\"",
-        "timeout": 12
+        "timeoutSec": 12
       }
     ],
-    "Stop": [
+    "notification": [
+      {
+        "type": "command",
+        "matcher": "permission_prompt",
+        "windows": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"$env:USERPROFILE\\.ai-status-light\\set-light.ps1\" red -ConfigFile \"$env:USERPROFILE\\esphome\\ai-status-light.config.json\"",
+        "timeoutSec": 12
+      }
+    ],
+    "postToolUse": [
+      {
+        "type": "command",
+        "windows": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"$env:USERPROFILE\\.ai-status-light\\set-light.ps1\" yellow -ConfigFile \"$env:USERPROFILE\\esphome\\ai-status-light.config.json\"",
+        "timeoutSec": 12
+      }
+    ],
+    "postToolUseFailure": [
+      {
+        "type": "command",
+        "windows": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"$env:USERPROFILE\\.ai-status-light\\set-light.ps1\" yellow -ConfigFile \"$env:USERPROFILE\\esphome\\ai-status-light.config.json\"",
+        "timeoutSec": 12
+      }
+    ],
+    "agentStop": [
       {
         "type": "command",
         "windows": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"$env:USERPROFILE\\.ai-status-light\\set-light.ps1\" green -ConfigFile \"$env:USERPROFILE\\esphome\\ai-status-light.config.json\"",
-        "timeout": 12
+        "timeoutSec": 12
       }
     ]
   }

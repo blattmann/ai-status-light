@@ -112,19 +112,42 @@ function Write-AutoHook([string]$SelectedProfile) {
     }
 
     $hookObject = [ordered]@{
+        version = 1
         hooks = [ordered]@{
-            UserPromptSubmit = @(
+            userPromptSubmitted = @(
                 [ordered]@{
                     type = "command"
                     windows = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$env:USERPROFILE\.ai-status-light\set-light.ps1`" yellow -ConfigFile `"$selectedConfig`""
-                    timeout = 12
+                    timeoutSec = 12
                 }
             )
-            Stop = @(
+            notification = @(
+                [ordered]@{
+                    type = "command"
+                    matcher = "permission_prompt"
+                    windows = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$env:USERPROFILE\.ai-status-light\set-light.ps1`" red -ConfigFile `"$selectedConfig`""
+                    timeoutSec = 12
+                }
+            )
+            postToolUse = @(
+                [ordered]@{
+                    type = "command"
+                    windows = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$env:USERPROFILE\.ai-status-light\set-light.ps1`" yellow -ConfigFile `"$selectedConfig`""
+                    timeoutSec = 12
+                }
+            )
+            postToolUseFailure = @(
+                [ordered]@{
+                    type = "command"
+                    windows = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$env:USERPROFILE\.ai-status-light\set-light.ps1`" yellow -ConfigFile `"$selectedConfig`""
+                    timeoutSec = 12
+                }
+            )
+            agentStop = @(
                 [ordered]@{
                     type = "command"
                     windows = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$env:USERPROFILE\.ai-status-light\set-light.ps1`" green -ConfigFile `"$selectedConfig`""
-                    timeout = 12
+                    timeoutSec = 12
                 }
             )
         }

@@ -73,19 +73,42 @@ write_selected_hook() {
   selected_config="$2"
   cat > "$AUTO_HOOK_FILE" <<EOF
 {
+  "version": 1,
   "hooks": {
-    "UserPromptSubmit": [
+    "userPromptSubmitted": [
       {
         "type": "command",
         "command": "AI_LIGHT_CONFIG=\"$selected_config\" \"$HOME/.local/bin/ai-status-light\" yellow >/dev/null 2>&1 || true",
-        "timeout": 5
+        "timeoutSec": 12
       }
     ],
-    "Stop": [
+    "notification": [
+      {
+        "type": "command",
+        "matcher": "permission_prompt",
+        "command": "AI_LIGHT_CONFIG=\"$selected_config\" \"$HOME/.local/bin/ai-status-light\" red >/dev/null 2>&1 || true",
+        "timeoutSec": 12
+      }
+    ],
+    "postToolUse": [
+      {
+        "type": "command",
+        "command": "AI_LIGHT_CONFIG=\"$selected_config\" \"$HOME/.local/bin/ai-status-light\" yellow >/dev/null 2>&1 || true",
+        "timeoutSec": 12
+      }
+    ],
+    "postToolUseFailure": [
+      {
+        "type": "command",
+        "command": "AI_LIGHT_CONFIG=\"$selected_config\" \"$HOME/.local/bin/ai-status-light\" yellow >/dev/null 2>&1 || true",
+        "timeoutSec": 12
+      }
+    ],
+    "agentStop": [
       {
         "type": "command",
         "command": "AI_LIGHT_CONFIG=\"$selected_config\" \"$HOME/.local/bin/ai-status-light\" green >/dev/null 2>&1 || true",
-        "timeout": 5
+        "timeoutSec": 12
       }
     ]
   }

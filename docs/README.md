@@ -22,6 +22,7 @@ The light changes automatically when Copilot starts or finishes a turn. A local 
 - [Use multiple status lights](#use-multiple-status-lights)
 - [Home Assistant (optional)](#home-assistant-optional)
 - [Test the lights manually](#test-the-lights-manually)
+- [VS Code Copilot Hook Format](#vs-code-copilot-hook-format)
 - [Connect VS Code Copilot](#connect-vs-code-copilot)
 - [Understand the status colors](#understand-the-status-colors)
 - [Use the dashboard](#use-the-dashboard)
@@ -434,6 +435,70 @@ If the light is reachable but the installer or hook is not, you can also test th
 
 <p align="right"><a href="#readme-top">↑ Back to top</a></p>
 
+## VS Code Copilot Hook Format
+
+The installers automatically generate a hook file at `~/.copilot/hooks/ai-status-light.json` using version 1 of the hook format. This file contains five lifecycle hooks that connect Copilot's agent lifecycle to light state changes.
+
+**Hook file location:** `~/.copilot/hooks/ai-status-light.json`
+
+**Hook format example (macOS/Linux):**
+
+```json
+{
+  "version": 1,
+  "hooks": {
+    "userPromptSubmitted": [
+      {
+        "type": "command",
+        "command": "AI_LIGHT_CONFIG=\"$HOME/esphome/ai-status-light.config.json\" \"$HOME/.local/bin/ai-status-light\" yellow >/dev/null 2>&1 || true",
+        "timeoutSec": 12
+      }
+    ],
+    "notification": [
+      {
+        "type": "command",
+        "matcher": "permission_prompt",
+        "command": "AI_LIGHT_CONFIG=\"$HOME/esphome/ai-status-light.config.json\" \"$HOME/.local/bin/ai-status-light\" red >/dev/null 2>&1 || true",
+        "timeoutSec": 12
+      }
+    ],
+    "postToolUse": [
+      {
+        "type": "command",
+        "command": "AI_LIGHT_CONFIG=\"$HOME/esphome/ai-status-light.config.json\" \"$HOME/.local/bin/ai-status-light\" yellow >/dev/null 2>&1 || true",
+        "timeoutSec": 12
+      }
+    ],
+    "postToolUseFailure": [
+      {
+        "type": "command",
+        "command": "AI_LIGHT_CONFIG=\"$HOME/esphome/ai-status-light.config.json\" \"$HOME/.local/bin/ai-status-light\" yellow >/dev/null 2>&1 || true",
+        "timeoutSec": 12
+      }
+    ],
+    "agentStop": [
+      {
+        "type": "command",
+        "command": "AI_LIGHT_CONFIG=\"$HOME/esphome/ai-status-light.config.json\" \"$HOME/.local/bin/ai-status-light\" green >/dev/null 2>&1 || true",
+        "timeoutSec": 12
+      }
+    ]
+  }
+}
+```
+
+**Hook format features:**
+
+- **version**: Hook format version (currently 1)
+- **timeoutSec**: Command timeout in seconds (12 seconds for reliability)
+- **matcher**: Optional filter for specific notifications (e.g., `permission_prompt`)
+- **Environment variable**: `AI_LIGHT_CONFIG` points to the selected profile config file
+- **Command timeout**: Each hook has 12 seconds to complete before VS Code continues
+
+You can inspect the generated hook file to understand how your profile is configured, or manually edit it if you need to customize the light behavior. The installer regenerates this file every time you run setup, so keep customizations in a separate hook file if needed.
+
+<p align="right"><a href="#readme-top">↑ Back to top</a></p>
+
 ## Connect VS Code Copilot
 
 The installers write the active hook to your user-level hook directory, then VS Code must be told to load hooks from there.
@@ -464,16 +529,24 @@ The hook runs only on the developer's computer and sends a small HTTP request to
 
 | State | Meaning | When it is used |
 | --- | --- | --- |
-| Red | Needs you | Manual selection, dashboard, or a separate approval-style event when available |
-| Yellow | Working | On `UserPromptSubmit` |
-| Green | Done | On `Stop` |
+| Red | Needs you | On permission prompts (notification hook) |
+| Yellow | Working | On prompt submit, tool use, and tool failure |
+| Green | Done | On agent stop/completion |
 | Off | No active status | Manual selection or when the device is restarted |
 
-Important compatibility note:
+**Automatic status changes (verified on macOS):**
 
-> Red “Needs you” is currently manual. VS Code Copilot does not expose a dedicated lifecycle hook specifically when its built-in permission dialog appears. `PreToolUse` fires for every tool call and therefore cannot reliably identify only approval requests. Hook capabilities are evolving and this may improve in a future VS Code release.
+The VS Code Copilot hook triggers these automatic light changes:
 
-The exact lifecycle events available may vary by VS Code and Copilot version, operating system, and organization policy. This project currently relies on the two most reliable lifecycle signals it can observe: `UserPromptSubmit` and `Stop`.
+| Hook | Event | Light | Notes |
+| --- | --- | --- | --- |
+| `userPromptSubmitted` | User submits a prompt | Yellow | Fires when a prompt is submitted |
+| `notification` (with `permission_prompt` matcher) | Permission dialog appears | Red | Fires when Copilot needs approval or input |
+| `postToolUse` | Tool execution completes | Yellow | Returns to yellow after tool succeeds |
+| `postToolUseFailure` | Tool execution fails | Yellow | Returns to yellow after tool fails |
+| `agentStop` | Agent finishes the turn | Green | Fires when the agent completes |
+
+The hook format uses `"version": 1` with `timeoutSec` timing and runs on the developer's computer, sending local HTTP requests to the D1 Mini over your network.
 
 <p align="right"><a href="#readme-top">↑ Back to top</a></p>
 
@@ -511,13 +584,19 @@ The doctor checks:
 - whether the D1 Mini responds over HTTP
 - whether the local status client is installed
 - whether the VS Code hook file exists and contains valid JSON
-- whether the expected lifecycle hooks are present
+- whether the hook file uses version 1 format
+- whether all five lifecycle hooks are present:
+  - `userPromptSubmitted`: triggers when a prompt is submitted
+  - `notification` (with `permission_prompt` matcher): triggers for permission dialogs
+  - `postToolUse`: triggers after tool execution succeeds
+  - `postToolUseFailure`: triggers after tool execution fails
+  - `agentStop`: triggers when the agent completes the turn
 
 Results are labeled:
 
 - `PASS`: expected behavior is present
 - `INFO`: helpful detail that is not a failure
-- `WARN`: non-critical or optional condition
+- `WARN`: non-critical or optional condition (e.g., version mismatch)
 - `FAIL`: a real problem that needs attention
 
 Copy the full output when asking for help and remove private details before sharing it.
