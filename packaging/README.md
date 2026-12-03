@@ -1,6 +1,12 @@
 # Build AI Status Light installers
 
-Run **Build installers** in GitHub Actions and enter a version such as **0.4.0**. Pull requests that change installers, firmware, or setup scripts also run the builds using the version in [VERSION](VERSION). Each run provides one downloadable artifact per platform. [Installer downloads](../installers/README.md) are kept with the source.
+## Automatic builds and publishing
+
+[Build installers](../.github/workflows/build-installers.yml) runs automatically when a pull request is opened or updated with changes to the workflow, packaging, firmware, or setup scripts. It uses the version in [VERSION](VERSION). To build on demand, open **Actions → Build installers → Run workflow** and enter a version such as **0.4.0**.
+
+Each successful run uploads one downloadable artifact per platform. Publishing those files as a GitHub Release or updating the checked-in [installer downloads](../installers/README.md) is a separate step.
+
+## Build locally
 
 Build locally from the repository root using the command for your platform.
 
