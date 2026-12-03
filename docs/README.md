@@ -573,8 +573,14 @@ The dashboard responds independently from the VS Code hook. If the dashboard wor
 
 This should be the first diagnostic command when something stops working:
 
+**macOS and Linux:**
 ```sh
 ai-status-light doctor
+```
+
+**Windows:**
+```cmd
+ai-status-light.cmd doctor
 ```
 
 The doctor checks:
@@ -601,6 +607,25 @@ Results are labeled:
 
 Copy the full output when asking for help and remove private details before sharing it.
 
+### Troubleshooting on Windows
+
+If `ai-status-light.cmd doctor` fails:
+
+1. **Command not found**: Make sure a new PowerShell or Command Prompt window is open (the installer adds the command to PATH, but existing windows won't see it).
+
+2. **Hook file issues**: The VS Code hook file should be at `%USERPROFILE%\.copilot\hooks\ai-status-light.json`. If the doctor reports it missing or invalid:
+   - Re-run the Windows installer to regenerate the hook file
+   - Make sure VS Code is not editing the hook file when the doctor runs
+
+3. **Configuration file issues**: The configuration should be at `%USERPROFILE%\esphome\ai-status-light.config.json` (or a custom profile config). If the doctor reports it missing:
+   - Run the installer again to create it
+   - Use `ai-status-light.cmd` to test the light manually: `ai-status-light.cmd yellow`
+
+4. **Light not responding**: If the doctor says "hostname resolves" but the D1 Mini doesn't respond:
+   - Check that your D1 Mini is powered on and connected to the network
+   - Verify the hostname and fallback_ip in your config file match your network setup
+   - Try pinging the hostname from PowerShell: `ping <hostname>`
+
 <p align="right"><a href="#readme-top">↑ Back to top</a></p>
 
 ## Upgrade an existing installation
@@ -611,7 +636,9 @@ To upgrade safely:
 2. Keep your existing `~/esphome/*.config.json` files unless you are intentionally replacing them.
 3. Re-run the OS-specific setup file.
 4. Allow the installer to migrate older hook files if prompted.
-5. Run `ai-status-light doctor` once the install finishes.
+5. Run the diagnostic command:
+   - macOS/Linux: `ai-status-light doctor`
+   - Windows: `ai-status-light.cmd doctor`
 6. Restart VS Code and reload the window if needed.
 
 If an older hook file still remains active, VS Code can trigger multiple different devices. The correct active hook is the shared one in `~/.copilot/hooks/ai-status-light.json`.
