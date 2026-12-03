@@ -21,7 +21,7 @@ Packages appear in `dist/`. Pass an output directory as the third argument to us
 ## Installation behavior
 
 - **Windows.** The wizard runs the existing PowerShell installer for the current account. Setup uses Windows PowerShell and runs without requesting administrator privileges.
-- **macOS.** The universal setup app opens the existing installer in Terminal. It supports macOS 11 and later, with Python 3 available on the Mac. If Python is missing, choose **Python.org installer (default)** to open the [official macOS installer page](https://www.python.org/downloads/macos/), or choose **Homebrew (advanced)** to install Python with `brew install python`. Homebrew is a command-line package manager for installing and updating Mac software. Setup asks before running the command and links to the [Homebrew installation guide](https://brew.sh/) if Homebrew is unavailable. After using the Python.org installer, reopen setup. The mounted disk image can be ejected after setup finishes.
+- **macOS.** Drag the universal setup app onto the **Applications** shortcut in the DMG, then open the copied app to run the existing installer in Terminal. It supports macOS 11 and later, with Python 3 available on the Mac. If Python is missing, choose **Python.org installer (default)** to open the [official macOS installer page](https://www.python.org/downloads/macos/), or choose **Homebrew (advanced)** to install Python with `brew install python`. Homebrew is a command-line package manager for installing and updating Mac software. Setup asks before running the command and links to the [Homebrew installation guide](https://brew.sh/) if Homebrew is unavailable. After using the Python.org installer, reopen setup. The mounted disk image can be ejected after setup finishes.
 - **Linux.** Installing the Debian package makes the setup launcher available system-wide. On Debian or Ubuntu, installing with `sudo apt install ./ai-status-light_<version>_all.deb` lets APT resolve Python and curl dependencies. Opening it from the applications menu or running `ai-status-light-setup` configures the current user's home directory. On other distributions, use `Setup Linux.sh` with Python 3 and curl available.
 
 Each package uses the same setup script as the source download. These installers set up the host client, VS Code hooks and ESPHome files. Use ESPHome Device Builder to flash new devices or update firmware. Existing profiles and Wi-Fi secrets are kept. Setup may refresh the selected light's verified fallback IP.
@@ -32,7 +32,7 @@ The Windows build is unsigned. Windows SmartScreen or managed PC policies may re
 
 ### macOS release builds
 
-The default DMG uses an ad hoc signature for local builds and CI. Gatekeeper can block the downloaded app. Users can run the [source setup](../docs/README.md#advanced-macos-setup) while a notarized installer is unavailable.
+The default build creates a `-preview.dmg` with an ad hoc signature for local testing and CI. Gatekeeper can block the downloaded app. Users can run the [source setup](../docs/README.md#advanced-macos-setup) while a notarized installer is unavailable.
 
 On a Mac with a Developer ID Application certificate and its private key in Keychain, create a notarytool Keychain profile by running `xcrun notarytool store-credentials AIStatusLight` and following the prompts. Then build the installer from the repository root:
 

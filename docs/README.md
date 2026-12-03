@@ -189,7 +189,7 @@ The ESP8266 supports 2.4 GHz Wi‑Fi only. Guest-network isolation can block the
 ### Standard macOS setup
 
 1. Download the macOS DMG from [Installer downloads](../installers/README.md).
-2. Open the disk image and double-click **AI Status Light Setup**. Setup runs under your account and opens Terminal.
+2. Open the disk image and drag **AI Status Light Setup** onto **Applications**. Open it from Applications to run setup. If you do not have write access to Applications, you can copy the app to a folder you own and open it from there.
 3. If Python 3 is missing, choose the **Python.org installer** (default) or **Homebrew** (advanced). The Python.org option opens the download page. Reopen setup after installing Python.
 4. Open a new Terminal window and run `ai-status-light doctor`.
 
