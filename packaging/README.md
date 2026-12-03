@@ -30,7 +30,19 @@ Each package uses the same setup script as the source download. These installers
 
 The Windows build is unsigned. Windows SmartScreen or managed PC policies may restrict it. Sign the EXE with Authenticode before distributing a signed release.
 
-The macOS build uses an ad hoc signature for local builds. For direct public distribution, sign the app with a Developer ID Application identity and the hardened runtime before creating the disk image, then follow Apple's notarization and stapling workflow for the distribution disk image.
+### macOS release builds
+
+The default DMG uses an ad hoc signature for local builds and CI. Gatekeeper can block the downloaded app. Users can run the [source setup](../docs/README.md#advanced-macos-setup) while a notarized installer is unavailable.
+
+On a Mac with a Developer ID Application certificate and its private key in Keychain, create a notarytool Keychain profile by running `xcrun notarytool store-credentials AIStatusLight` and following the prompts. Then build the installer from the repository root:
+
+```sh
+MACOS_SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" \
+  MACOS_NOTARY_PROFILE="AIStatusLight" \
+  sh packaging/build.sh macos 0.4.0
+```
+
+This signs the app with the hardened runtime, signs the DMG, submits it to Apple, and staples and validates the accepted ticket. The build writes the DMG to the output directory after those checks pass. Keep signing credentials in Keychain.
 
 - [Windows SmartScreen reputation](https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation)
 - [Apple packaging and notarization](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution)
